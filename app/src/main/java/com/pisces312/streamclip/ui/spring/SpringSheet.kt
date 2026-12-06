@@ -1,0 +1,435 @@
+package com.pisces312.streamclip.ui.spring
+
+import android.content.Context
+import android.util.AttributeSet
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
+import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.squircle.LcTokens
+import com.pisces312.streamclip.ui.squircle.applySquircle
+import com.pisces312.streamclip.ui.squircle.dp
+import com.pisces312.streamclip.ui.squircle.lc
+import kotlin.math.abs
+
+/**
+ * 底部弹出面板（Bottom Sheet），G2 连续圆角 + 可连续打断弹簧。
+ *
+ * ## 交互
+ * - [show] / [dismiss] 均由弹簧驱动，**动画途中随时可再次调用打断**（位置、速度连续）；
+ * - 面板顶部区域可**跟手向下拖拽**，松手时按当前位置与速度决定展开/回收；
+ * - 拖拽可打断正在播放的展开/回收动画；
+ * - 点击遮罩回收。
+ *
+ * ## 用法
+ * ```kotlin
+ * val sheet = SpringSheet(context).apply {
+ *     setContent(myContentView)
+ *     onDismiss = { /* 回收后回调 */ }
+ * }
+ * root.addView(sheet)
+ * sheet.show()
+ * ```
+ */
+class SpringSheet @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null
+) : FrameLayout(context, attrs) {
+
+    private val scrim = View(context)
+    private val panel = FrameLayout(context)
+    private val handleBar = View(context)
+    private val contentHolder = FrameLayout(context)
+
+    private val spring = SpringValue(0f) { v -> applyOffset(v) }
+    private var velocityTracker: VelocityTracker? = null
+
+    private var dragging = false
+    private var lastTouchY = 0f
+    private var panelHeight = 0
+    private var dismissed = true
+
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    // 拖拽热区：覆盖指示条 + 标题行（原来 64dp 只有细窄一条，很难按住）
+    private val dragZoneHeight = 120f.dp.toInt()
+    private val minFlingVelocity = ViewConfiguration.get(context).scaledMinimumFlingVelocity
+
+    /** 面板完全回收后的回调。 */
+    var onDismiss: (() -> Unit)? = null
+
+    /** 是否允许点击遮罩 / 下拉关闭（不可取消的场景设为 false）。 */
+    var isCancelable: Boolean = true
+
+    /** 主按钮点击拦截器：返回 true 才关闭（输入校验等场景用）。 */
+    private var positiveInterceptor: (() -> Boolean)? = null
+
+    /** 设置主按钮点击拦截；返回 true 表示允许关闭。 */
+    fun setOnPositiveClick(block: () -> Boolean) {
+        positiveInterceptor = block
+    }
+
+    /** 内部调用：主按钮是否允许关闭。 */
+    fun shouldCloseOnPositive(): Boolean = positiveInterceptor?.invoke() ?: true
+
+    /** 是否处于显示状态（含动画进行中）。 */
+    val isShowing: Boolean get() = visibility == VISIBLE && !dismissed
+
+    init {
+        isClickable = true
+        isFocusable = true
+        visibility = GONE
+
+        // ---- 遮罩 ----
+        scrim.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        scrim.setBackgroundColor(context.lc(R.color.lc_scrim))
+        scrim.setOnClickListener { if (isCancelable) dismiss() }
+        addView(scrim)
+
+        // ---- 面板主体：纯白 + 顶部 G2 圆角 + 轻阴影 ----
+        val panelLp = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        panelLp.gravity = Gravity.BOTTOM
+        // 左右留出边距：铺满屏宽会失去"浮层"感，且与圆角不协调
+        panelLp.marginStart = 14f.dp.toInt()
+        panelLp.marginEnd = 14f.dp.toInt()
+        panel.layoutParams = panelLp
+        // 面板自身消费触摸：未被内容子 View 接住的事件不会穿透到遮罩，
+        // 从而彻底避免「点面板内任何位置都被当成点遮罩而关闭」。
+        panel.isClickable = true
+        panel.clipChildren = true
+        panel.clipToPadding = true
+        panel.applySquircle(
+            radius = LcTokens.RADIUS_SHEET.dp,
+            fillColor = context.lc(R.color.lc_card),
+            shadowColor = 0x290F172A,
+            shadowBlur = 22f.dp,
+            shadowDy = (-4f).dp
+        )
+        addView(panel)
+
+        // ---- 拖拽指示条 ----
+        val handleLp = LayoutParams(36f.dp.toInt(), 4f.dp.toInt())
+        handleLp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        handleLp.topMargin = 10f.dp.toInt()
+        handleBar.layoutParams = handleLp
+        handleBar.applySquircle(radius = 2f.dp, fillColor = context.lc(R.color.lc_switch_off))
+        panel.addView(handleBar)
+
+        // ---- 内容容器 ----
+        val holderLp = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        holderLp.topMargin = 22f.dp.toInt()
+        contentHolder.layoutParams = holderLp
+        contentHolder.setPadding(
+            20f.dp.toInt(), 0, 20f.dp.toInt(), 28f.dp.toInt()
+        )
+        panel.addView(contentHolder)
+
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            // 弹窗需要避让键盘（否则输入时按钮被键盘盖住），
+            // 与页面不同：页面里的悬浮导航不能随键盘上移，弹窗则可以。
+            val bars = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars()
+            ).bottom
+            val ime = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.ime()
+            ).bottom
+            navInset = maxOf(bars, ime)
+            applyBottomInset()
+            insets
+        }
+
+
+    }
+
+    /** 设置面板内容。 */
+    fun setContent(view: View) {
+        contentHolder.removeAllViews()
+        // 尊重调用方已设置的高度（限高后的滚动容器会用固定高度）：
+        // 一律写成 WRAP_CONTENT 会让"限高"失效，长内容又会把面板撑满。
+        val h = view.layoutParams?.height ?: LayoutParams.WRAP_CONTENT
+        contentHolder.addView(view, LayoutParams(LayoutParams.MATCH_PARENT, h))
+    }
+
+    /**
+     * 兜底限高：任何弹窗都不得超过「屏幕可用高度 × 82%」。
+     *
+     * 为什么放在这里而不是各处调用点：弹窗内容由不同入口构造
+     * （LcAlert 三种形态、LcParamPicker 选项列表、音频编辑器操作菜单），
+     * 只要有一处漏限高，就会表现为"弹窗撑满整屏"。统一在面板层夹一次，
+     * 超长内容由内容自身的滚动容器负责滚动（见 `LcAlert.wrapScrollable` /
+     * `LcParamPicker.showSheet`）。
+     */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val available = (measuredHeight - bottomInsetPx()).coerceAtLeast(1)
+        // 上限从 82% 提到 92%：实时日志这类"高信息密度"弹窗需要接近全屏的高度
+        // （上游原版的日志弹窗就占屏幕约九成），82% 会把底部按钮裁掉。
+        val limit = (available * 0.92f).toInt().coerceAtLeast(1)
+        if (panel.measuredHeight > limit) {
+            panel.measure(
+                View.MeasureSpec.makeMeasureSpec(panel.measuredWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(limit, View.MeasureSpec.EXACTLY)
+            )
+        }
+    }
+
+    /** 弹簧值 → 位移与遮罩透明度。 */
+    private fun applyOffset(value: Float) {
+        panel.translationY = value
+        val ratio = if (panelHeight > 0) (value / panelHeight).coerceIn(0f, 1f) else 0f
+        scrim.alpha = 1f - ratio
+    }
+
+    /** 展开。展开途中调用会打断当前动画并继续展开。 */
+    fun show() {
+        dismissed = false
+        visibility = VISIBLE
+        setSystemBarIcons(light = false)
+        registerBackGuard()
+        // 重新展开时取消上一次关闭留下的兜底回收
+        removeCallbacks(forceFinishRunnable)
+        panel.post {
+            if (!isAttachedToWindow) return@post
+            panelHeight = panel.height.takeIf { it > 0 } ?: panel.measuredHeight
+            if (panelHeight <= 0) {
+                // 尚未完成测量：下一帧重试（视图若已被移除则不再重试，避免无限 post）
+                panel.post { show() }
+                return@post
+            }
+            spring.set(panelHeight.toFloat())
+            spring.to(0f, SpringSpec.SNAPPY)
+        }
+    }
+
+    /**
+     * 回收。回收途中调用会打断当前动画并继续回收。
+     *
+     * @param startVelocity 注入初速度（px/s），跟手松手时传入实现速度继承
+     */
+    fun dismiss(startVelocity: Float = Float.NaN) {
+        if (visibility != VISIBLE || dismissed) return
+        if (panelHeight <= 0) {
+            finishDismiss()
+            return
+        }
+        // 已经在关闭位置（上一次 dismiss 的动画已走完，但 EndListener 因重复调用被替换/未触发）：
+        // 直接收尾。否则会留下一个"面板已滑出、遮罩 alpha=0、但仍 VISIBLE 的全屏 View"，
+        // 它会吞掉之后所有触摸 —— 表现为整个页面卡死（连底部导航都点不动）。
+        if (spring.value >= panelHeight - 1f) {
+            finishDismiss()
+            return
+        }
+        spring.to(panelHeight.toFloat(), SpringSpec.SNAPPY, startVelocity) {
+            finishDismiss()
+        }
+        // 兜底：弹簧回调万一丢失（动画被打断/停在终点），450ms 后强制收尾
+        removeCallbacks(forceFinishRunnable)
+        postDelayed(forceFinishRunnable, 450)
+    }
+
+    /**
+     * 立即回收（不做动画）。用于"新面板要顶掉旧面板"或兜底清理：
+     * 之前连续快速开关选择器，会在 decorView 里留下不可见但可点击的全屏遮罩，
+     * 页面看起来正常、实际所有点击都被吞掉。
+     */
+    fun dismissNow() {
+        removeCallbacks(forceFinishRunnable)
+        if (visibility == VISIBLE && !dismissed) finishDismiss() else if (parent != null) {
+            (parent as? android.view.ViewGroup)?.removeView(this)
+        }
+    }
+
+    private val forceFinishRunnable = Runnable {
+        if (visibility == VISIBLE && !dismissed) finishDismiss()
+    }
+
+    private fun finishDismiss() {
+        dismissed = true
+        removeCallbacks(forceFinishRunnable)
+        // 恢复系统栏图标颜色（按当前主题）
+        setSystemBarIcons(light = !com.pisces312.streamclip.util.ThemeManager.isDark(context))
+        visibility = GONE
+        unregisterBackGuard()
+        onDismiss?.invoke()
+        // 关键：关闭后必须从父容器移除。
+        // 之前只设 GONE，View 仍留在 decorView 里；连续开三次弹窗就叠了三个全屏 View，
+        // 触摸分发被层层拦截 → 页面卡死、后续交互全部无响应。
+        (parent as? android.view.ViewGroup)?.removeView(this)
+    }
+
+    // ===================== 返回键 =====================
+    //
+    // SpringSheet 是 View 而不是 Dialog，不注册的话按返回键会直接退出 Activity，
+    // 表现为"弹窗只能点按钮关，返回键关不掉"。
+
+    private var backCallback: androidx.activity.OnBackPressedCallback? = null
+
+    private fun registerBackGuard() {
+        if (!isCancelable || backCallback != null) return
+        val activity = context as? androidx.activity.ComponentActivity ?: return
+        val callback = object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                dismiss()
+            }
+        }
+        backCallback = callback
+        activity.onBackPressedDispatcher.addCallback(callback)
+    }
+
+    private fun unregisterBackGuard() {
+        backCallback?.remove()
+        backCallback = null
+    }
+
+    // ===================== 跟手拖拽 =====================
+
+    // ===================== 跟手拖拽（拦截式） =====================
+    //
+    // 为什么用 onInterceptTouchEvent 而不是 panel.setOnTouchListener：
+    //  1) Listener 在 DOWN 返回 false 时，事件会穿透到下层遮罩，触发"点哪都关闭"；
+    //  2) 返回 false 也拿不到后续 MOVE，拖拽永远起不来（"按不住"）。
+    // 拦截模式：DOWN 先放行给子 View（按钮可正常点），横向/下拉超过 slop 才接管。
+
+    private var downY = 0f
+    private var downInDragZone = false
+
+    /** 判定落点是否在「面板顶部拖拽区」（标题 + 指示条一带）。 */
+    private fun isInDragZone(y: Float): Boolean {
+        val top = panel.top.toFloat()
+        return y >= top && y <= top + dragZoneHeight
+    }
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        if (!isCancelable) return false
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downY = ev.y
+                downInDragZone = isInDragZone(ev.y)
+                dragging = false
+                return false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!dragging && downInDragZone) {
+                    if (ev.y - downY > touchSlop) {
+                        dragging = true
+                        if (spring.isRunning) spring.stop()
+                        lastTouchY = ev.y
+                        velocityTracker?.recycle()
+                        velocityTracker = VelocityTracker.obtain().apply { addMovement(ev) }
+                        // 子 View 会收到 CANCEL，不会误触发点击
+                        return true
+                    }
+                }
+                return dragging
+            }
+            else -> return dragging
+        }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> return true
+
+            MotionEvent.ACTION_MOVE -> {
+                if (!dragging) return true
+                velocityTracker?.addMovement(event)
+                val dy = event.y - lastTouchY
+                spring.set((spring.value + dy).coerceAtLeast(0f))
+                lastTouchY = event.y
+                return true
+            }
+
+            MotionEvent.ACTION_UP -> {
+                if (!dragging) {
+                    velocityTracker?.recycle()
+                    velocityTracker = null
+                    // 关闭逻辑交给遮罩自身的点击监听，这里不再按坐标猜
+                    return true
+                }
+                dragging = false
+                var velocity = 0f
+                velocityTracker?.let {
+                    it.computeCurrentVelocity(1000)
+                    velocity = it.yVelocity
+                    it.recycle()
+                }
+                velocityTracker = null
+
+                val offset = spring.value
+                val shouldDismiss = velocity > minFlingVelocity * 1.5f ||
+                    (velocity > -minFlingVelocity && offset > panelHeight * 0.35f)
+                if (shouldDismiss) {
+                    dismiss(startVelocity = velocity)
+                } else {
+                    spring.to(0f, SpringSpec.SNAPPY, startVelocity = velocity)
+                }
+                return true
+            }
+
+            MotionEvent.ACTION_CANCEL -> {
+                dragging = false
+                velocityTracker?.recycle()
+                velocityTracker = null
+                spring.to(0f, SpringSpec.SNAPPY)
+                return true
+            }
+        }
+        return true
+    }
+
+    /** 切换系统栏图标明暗（弹窗期间遮罩变暗，需要浅色图标）。 */
+    private fun setSystemBarIcons(light: Boolean) {
+        val act = context as? android.app.Activity ?: return
+        val c = androidx.core.view.WindowCompat.getInsetsController(act.window, act.window.decorView)
+        c.isAppearanceLightStatusBars = light
+        c.isAppearanceLightNavigationBars = light
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // 关键：后 addView 的 View 收不到已分发过的 insets，必须主动请求
+        androidx.core.view.ViewCompat.requestApplyInsets(this)
+        applyBottomInset()
+    }
+
+    /**
+     * 导航条（小白条）避让。
+     *
+     * 不用 WindowInsets 监听：SpringSheet 是后 `addView` 的，收不到已分发过的 insets
+     * （实测弹窗底部会压住手势条）。直接读系统 `navigation_bar_height` 更可靠。
+     * 若父容器已经避让过（paddingBottom > 0），则不重复加，避免悬空。
+     */
+    /** 系统栏底部 inset（导航条 / 手势条高度），由 insets 回调填充。 */
+    private var navInset = 0
+
+    /**
+     * 底部需要让出的高度（px）。
+     * 兜底：本机 `systemBars().bottom` 返回 0（手势导航 + ROM 差异），
+     * 手势条触摸区约 24dp，再加安全余量；实测 24dp 仍会压住指示条，取 40dp。
+     */
+    private fun bottomInsetPx(): Int {
+        val fallback = (40f * resources.displayMetrics.density).toInt()
+        return if (navInset > 0) navInset else fallback
+    }
+
+    private fun applyBottomInset() {
+        // 必须作用在 **面板自身** 的 marginBottom 上：
+        // 只给内容加 padding 的话，面板背景仍会铺到屏幕最底、压住小白条。
+        val lp = panel.layoutParams as? android.view.ViewGroup.MarginLayoutParams ?: return
+        lp.bottomMargin = bottomInsetPx()
+        panel.layoutParams = lp
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        velocityTracker?.recycle()
+        velocityTracker = null
+        // 视图被移除即视为已关闭：停掉弹簧、注销返回键回调，避免残留
+        removeCallbacks(forceFinishRunnable)
+        spring.stop()
+        dismissed = true
+        unregisterBackGuard()
+    }
+}

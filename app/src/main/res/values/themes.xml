@@ -1,29 +1,269 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.StreamClip" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">@color/purple_500</item>
-        <item name="colorPrimaryVariant">@color/purple_700</item>
-        <item name="colorOnPrimary">@color/white</item>
-        <item name="colorSecondary">@color/teal_200</item>
-        <item name="android:statusBarColor">@color/black</item>
-        <item name="android:navigationBarColor">@color/black</item>
+
+    <!--
+        Theme.StreamClip — 2026 轻快简洁设计系统（Light &amp; Airy Neo-Bento）
+        - 晨雾浅底 #F7F9FC + 纯白 Bento 卡 #FFFFFF + 晴空蓝 #2563EB
+        - MiSans 全局字体
+        - 沉浸式：状态栏/导航栏透明，内容延伸绘制到底部小白条（Edge-to-edge）
+        - 浅色主题 → 状态栏/导航栏使用深色图标
+        - 圆角统一走 G2 连续圆角（Squircle）组件：LcCard / LcButton / LcChip 等
+    -->
+    <style name="Theme.StreamClip" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- 品牌主色：晴空蓝 -->
+        <item name="colorPrimary">@color/lc_blue</item>
+        <item name="colorPrimaryVariant">@color/lc_blue_pressed</item>
+        <item name="colorOnPrimary">@color/lc_ink_on_accent</item>
+        <item name="colorSecondary">@color/lc_sky</item>
+        <item name="colorSecondaryVariant">@color/lc_sky</item>
+        <item name="colorOnSecondary">@color/lc_ink_on_accent</item>
+
+        <!-- 表面与文字 -->
+        <item name="colorSurface">@color/lc_card</item>
+        <item name="colorSurfaceVariant">@color/lc_inset</item>
+        <item name="colorOnSurface">@color/lc_ink_primary</item>
+        <item name="colorOnSurfaceVariant">@color/lc_ink_secondary</item>
+        <item name="colorOutline">@color/lc_border_strong</item>
+        <item name="colorOutlineVariant">@color/lc_divider</item>
+        <item name="android:colorBackground">@color/lc_canvas</item>
+        <item name="colorError">@color/lc_rose</item>
+
+        <item name="android:textColorPrimary">@color/lc_ink_primary</item>
+        <item name="android:textColorSecondary">@color/lc_ink_secondary</item>
+        <item name="android:textColorHint">@color/lc_ink_muted</item>
+        <item name="android:textColorTertiary">@color/lc_ink_muted</item>
+
+        <!-- 全局 MiSans 字体：android: 前缀供框架控件，无前缀供 AppCompat / Material 控件 -->
+        <item name="android:fontFamily">@font/font_misans</item>
+        <item name="fontFamily">@font/font_misans</item>
+
+        <!-- 沉浸式 Edge-to-edge：透明系统栏，浅色主题配深色图标 -->
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <!-- 关闭系统栏对比度保护：否则三键导航下导航条会盖一层半透明 scrim，出现灰底割裂 -->
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+
+        <!-- 弹窗统一 24dp 圆角（设计稿 rounded-3xl） -->
+        <item name="android:dialogCornerRadius">24dp</item>
+
+        <!-- 转场：滑动 + 淡入，入口=出口时长对称 -->
+        <item name="android:windowAnimationStyle">@style/WindowAnimation.StreamClip</item>
+
+        <!-- 组件风格（Material 兜底样式；G2 圆角组件见 ui.widget 包） -->
+        <item name="materialButtonStyle">@style/Widget.StreamClip.Button</item>
+        <item name="android:buttonStyle">@style/Widget.StreamClip.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.StreamClip.Button.Outlined</item>
+        <item name="materialButtonTonalStyle">@style/Widget.StreamClip.Button.Tonal</item>
+        <item name="materialCardViewStyle">@style/Widget.StreamClip.Card</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.StreamClip.Dialog</item>
+        <item name="tabStyle">@style/Widget.StreamClip.TabLayout</item>
+        <item name="sliderStyle">@style/Widget.StreamClip.Slider</item>
+        <item name="materialSwitchStyle">@style/Widget.StreamClip.Switch</item>
+    </style>
+
+    <!-- ================= 转场动画（滑动 + 淡入，对称） ================= -->
+    <style name="WindowAnimation.StreamClip" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/ios_slide_fade_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/ios_slide_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/ios_slide_close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/ios_slide_close_exit</item>
+        <item name="android:taskOpenEnterAnimation">@anim/ios_slide_fade_in</item>
+        <item name="android:taskOpenExitAnimation">@anim/ios_slide_exit</item>
+        <item name="android:taskCloseEnterAnimation">@anim/ios_slide_close_enter</item>
+        <item name="android:taskCloseExitAnimation">@anim/ios_slide_close_exit</item>
+    </style>
+
+    <!-- 弹窗：纯白表面 + 24dp 圆角 -->
+    <style name="ThemeOverlay.StreamClip.Dialog" parent="ThemeOverlay.Material3.Dialog.Alert">
+        <item name="colorSurface">@color/lc_card</item>
+        <item name="colorOnSurface">@color/lc_ink_primary</item>
+        <item name="colorSurfaceVariant">@color/lc_inset</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.StreamClip.Dialog</item>
+        <item name="android:backgroundDimAmount">0.25</item>
+    </style>
+
+    <style name="ShapeAppearance.StreamClip.Dialog" parent="ShapeAppearance.Material3.Corner.ExtraLarge">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">24dp</item>
+    </style>
+
+    <!-- ================= 按钮（Material 兜底，16dp） ================= -->
+    <style name="Widget.StreamClip.Button" parent="Widget.Material3.Button">
+        <item name="cornerRadius">16dp</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textSize">@dimen/text_section</item>
+        <item name="backgroundTint">@color/lc_blue</item>
+        <item name="android:textColor">@color/lc_ink_on_accent</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">@font/font_misans</item>
+        <item name="rippleColor">@color/lc_ripple</item>
+    </style>
+
+    <style name="Widget.StreamClip.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="cornerRadius">16dp</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textSize">@dimen/text_section</item>
+        <item name="strokeColor">@color/lc_border_strong</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="backgroundTint">@color/lc_card</item>
+        <item name="android:textColor">@color/lc_ink_primary</item>
+        <item name="android:fontFamily">@font/font_misans</item>
+        <item name="rippleColor">@color/lc_ripple</item>
+    </style>
+
+    <style name="Widget.StreamClip.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
+        <item name="cornerRadius">16dp</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textSize">@dimen/text_section</item>
+        <item name="backgroundTint">@color/lc_inset</item>
+        <item name="android:textColor">@color/lc_ink_primary</item>
+        <item name="android:fontFamily">@font/font_misans</item>
+        <item name="rippleColor">@color/lc_ripple</item>
+    </style>
+
+    <!-- ================= 卡片（Material 兜底，20dp） ================= -->
+    <style name="Widget.StreamClip.Card" parent="Widget.Material3.CardView.Elevated">
+        <item name="cardCornerRadius">20dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="cardBackgroundColor">@color/lc_card</item>
+        <item name="strokeColor">@color/lc_border</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <!-- ================= 标签栏 ================= -->
+    <style name="Widget.StreamClip.TabLayout" parent="Widget.Material3.TabLayout">
+        <item name="tabBackground">@android:color/transparent</item>
+        <item name="tabTextColor">@color/lc_ink_secondary</item>
+        <item name="tabSelectedTextColor">@color/lc_blue</item>
+        <item name="tabIndicatorColor">@color/lc_blue</item>
+        <item name="tabRippleColor">@color/lc_ripple</item>
+    </style>
+
+    <!-- 二级 Tab：仅负责文字与点击；视觉滑块由外层 View 渲染 -->
+    <style name="Widget.StreamClip.TabLayout.Sub" parent="Widget.Material3.TabLayout">
+        <item name="tabBackground">@android:color/transparent</item>
+        <item name="tabTextColor">@color/lc_ink_secondary</item>
+        <item name="tabSelectedTextColor">@color/lc_blue</item>
+        <item name="tabIndicatorHeight">0dp</item>
+        <item name="tabIndicator">@null</item>
+        <item name="tabRippleColor">@color/lc_ripple</item>
+        <item name="tabTextAppearance">@style/TabTextTwoLine.Sub</item>
+        <item name="tabPaddingStart">12dp</item>
+        <item name="tabPaddingEnd">12dp</item>
+        <item name="tabMinWidth">0dp</item>
+    </style>
+
+    <style name="TabTextTwoLine.Sub" parent="TextAppearance.Design.Tab">
+        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">@font/font_misans</item>
     </style>
 
     <style name="TabTextTwoLine" parent="TextAppearance.Design.Tab">
-        <item name="android:textSize">12sp</item>
-        <item name="android:singleLine">false</item>
-        <item name="android:maxLines">2</item>
-        <item name="android:lineSpacingMultiplier">0.9</item>
+        <item name="android:textSize">@dimen/text_caption</item>
+        <item name="android:singleLine">true</item>
         <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">@font/font_misans</item>
     </style>
 
+    <!-- ================= 滑块 / 进度条（晴空蓝） ================= -->
+    <style name="Widget.StreamClip.Slider" parent="Widget.Material3.Slider">
+        <item name="thumbTint">@color/lc_blue</item>
+        <item name="trackColorActive">@color/lc_blue</item>
+        <item name="trackColorInactive">@color/lc_switch_off</item>
+    </style>
+
+    <!-- ================= 开关（晴空蓝） ================= -->
+    <style name="Widget.StreamClip.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="thumbTint">@color/lc_card</item>
+        <item name="trackTint">@color/lc_blue</item>
+        <item name="trackDecorationTint">@color/lc_switch_off</item>
+    </style>
+
+    <!-- ================= 设置页按钮 ================= -->
     <style name="Widget.StreamClip.SettingButton" parent="Widget.Material3.Button.OutlinedButton">
         <item name="android:layout_marginBottom">8dp</item>
         <item name="android:minHeight">52dp</item>
-        <item name="android:textSize">15sp</item>
-        <item name="cornerRadius">12dp</item>
-        <item name="strokeColor">@color/gray_600</item>
+        <item name="android:textSize">@dimen/text_section</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="strokeColor">@color/lc_border_strong</item>
         <item name="strokeWidth">1dp</item>
-        <item name="backgroundTint">@color/gray_700</item>
-        <item name="android:textColor">@color/white</item>
+        <item name="backgroundTint">@color/lc_card</item>
+        <item name="android:textColor">@color/lc_ink_primary</item>
+        <item name="android:fontFamily">@font/font_misans</item>
+    </style>
+
+    <!-- ================= 排版层级（全局唯一来源：res/values/dimens.xml） =================
+         L1 页面标题 24sp · L2 数值强调/弹窗标题 20sp · L3 卡片标题/按钮 18sp
+         L4 正文/参数/输入框 16sp · L5 辅助/徽章/值胶囊 12sp
+         （全项目单一字重 700，层级只靠字号；样式只引用 @dimen/text_*，禁止写字面量）
+    -->
+    <style name="Text.Lc.Title" parent="">
+        <item name="android:textSize">@dimen/text_title</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/lc_ink_primary</item>
+        <item name="android:fontFamily">@font/font_misans</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- L2 数值强调（时间、百分比）：等宽数字，避免切换时抖动 -->
+    <style name="Text.Lc.Value" parent="">
+        <item name="android:textSize">@dimen/text_display</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/lc_ink_primary</item>
+        <item name="android:fontFamily">@font/font_misans</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- L5 副标题 / 辅助说明 -->
+    <style name="Text.Lc.Subtitle" parent="">
+        <item name="android:textSize">@dimen/text_caption</item>
+        <item name="android:textColor">@color/lc_ink_muted</item>
+        <item name="android:fontFamily">@font/font_misans</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- L3 卡片与区块标题：比正文大 1sp + 加粗，形成明确层级 -->
+    <style name="Text.Lc.Section" parent="">
+        <item name="android:textSize">@dimen/text_section</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/lc_ink_primary</item>
+        <item name="android:fontFamily">@font/font_misans</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- 分组小标题（设置页） -->
+    <style name="Text.Lc.GroupLabel" parent="">
+        <item name="android:textSize">@dimen/text_caption</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/lc_ink_muted</item>
+        <item name="android:fontFamily">@font/font_misans</item>
+        <item name="android:letterSpacing">0.04</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- L4 正文与参数行 -->
+    <style name="Text.Lc.Body" parent="">
+        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:textColor">@color/lc_ink_primary</item>
+        <item name="android:fontFamily">@font/font_misans</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="Text.Lc.BodySecondary" parent="">
+        <item name="android:textSize">@dimen/text_caption</item>
+        <item name="android:textColor">@color/lc_ink_muted</item>
+        <item name="android:fontFamily">@font/font_misans</item>
+        <item name="android:includeFontPadding">false</item>
     </style>
 </resources>

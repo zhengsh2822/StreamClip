@@ -1,7 +1,11 @@
 package com.pisces312.streamclip.ui
 
+import android.content.Intent
 import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.LcToast
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import com.pisces312.streamclip.BaseActivity
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
@@ -10,7 +14,6 @@ import com.pisces312.streamclip.adapter.BatchTaskAdapter
 import com.pisces312.streamclip.databinding.ActivityBatchTaskBinding
 import com.pisces312.streamclip.service.BatchTaskService
 import com.pisces312.streamclip.service.TaskQueueManager
-import com.pisces312.streamclip.util.FileOpenHelper
 import kotlinx.coroutines.launch
 
 class BatchTaskActivity : BaseActivity() {
@@ -28,30 +31,28 @@ class BatchTaskActivity : BaseActivity() {
 
         adapter = BatchTaskAdapter(
             onRetry = { taskId ->
-                // Enqueue alone is not enough: the service may have already stopped
-                // itself when the queue drained, so (re)start it with the new task.
-                TaskQueueManager.retryTask(taskId)?.let { task ->
-                    BatchTaskService.start(this, listOf(task))
-                }
+                TaskQueueManager.retryTask(taskId)
                 refreshTasks()
             },
             onCancel = { taskId ->
-                try {
-                    if (BatchTaskService.isRunning) {
-                        // Real cancellation: kills the running coroutine + FFmpeg session.
-                        BatchTaskService.cancelTask(this, taskId)
-                    } else {
-                        // Service already gone — just fix the stored status / dequeue.
-                        TaskQueueManager.markCancelled(taskId)
-                    }
-                } catch (e: Exception) {
-                    // startService can throw if the app somehow left the foreground.
-                    TaskQueueManager.markCancelled(taskId)
-                }
+                TaskQueueManager.markCancelled(taskId)
                 refreshTasks()
             },
             onOpen = { outputPath ->
-                FileOpenHelper.openVideo(this, java.io.File(outputPath))
+                try {
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        this,
+                        "${packageName}.fileprovider",
+                        java.io.File(outputPath)
+                    )
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "video/*")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(intent)
+                } catch (e: Exception) {
+                    LcToast.show(this, getString(R.string.cannot_open_file))
+                }
             }
         )
 

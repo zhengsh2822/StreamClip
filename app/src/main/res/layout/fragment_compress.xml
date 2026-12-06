@@ -1,755 +1,662 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:background="@color/lc_canvas">
+
+<ScrollView
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:clipToPadding="false"
+    android:paddingBottom="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="4dp">
 
+        <!-- ============ 顶部双列轻量化选择卡 ============
+             原版痛点：三个高饱和蓝色按钮堆叠抢焦点。
+             2026：单选与批量模式可切换的轻量白底卡。 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
 
-            <com.google.android.material.button.MaterialButton
+            <com.pisces312.streamclip.ui.widget.LcCard
                 android:id="@+id/btnSelectVideo"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/batch_select_video" />
+                android:padding="12dp"
+                android:clickable="true"
+                android:focusable="true">
 
-            <com.google.android.material.button.MaterialButton
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <ImageView
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:padding="6dp"
+                            android:src="@drawable/ic_video"
+                            android:contentDescription="@string/batch_select_video"
+                            android:background="@drawable/bg_lc_icon_button"
+                            app:tint="@color/lc_blue" />
+
+                        <Space
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:layout_weight="1" />
+
+                        <com.pisces312.streamclip.ui.widget.LcBadge
+                            android:id="@+id/badgeSingleCount"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/compress_not_selected"
+                            app:lcTone="muted" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        style="@style/Text.Lc.Section"
+                        android:text="@string/batch_select_video" />
+
+                    <TextView
+                        android:id="@+id/tvSingleFileName"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        style="@style/Text.Lc.BodySecondary"
+                        android:ellipsize="middle"
+                        android:singleLine="true"
+                        android:text="@string/compress_single_hint" />
+                </LinearLayout>
+            </com.pisces312.streamclip.ui.widget.LcCard>
+
+            <Space
+                android:layout_width="10dp"
+                android:layout_height="1dp" />
+
+            <com.pisces312.streamclip.ui.widget.LcCard
                 android:id="@+id/btnSelectMultiple"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="8dp"
-                android:text="@string/batch_select_multiple"
-                style="?attr/materialButtonOutlinedStyle" />
+                android:padding="12dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <ImageView
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:padding="6dp"
+                            android:src="@drawable/ic_merge"
+                            android:contentDescription="@string/batch_select_multiple"
+                            android:background="@drawable/bg_lc_icon_button"
+                            app:tint="@color/lc_sky" />
+
+                        <Space
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:layout_weight="1" />
+
+                        <com.pisces312.streamclip.ui.widget.LcBadge
+                            android:id="@+id/badgeBatchCount"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/compress_batch_idle"
+                            app:lcTone="muted" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        style="@style/Text.Lc.Section"
+                        android:text="@string/batch_select_multiple" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        style="@style/Text.Lc.BodySecondary"
+                        android:text="@string/compress_batch_hint" />
+                </LinearLayout>
+            </com.pisces312.streamclip.ui.widget.LcCard>
         </LinearLayout>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnCompress"
+        <!-- ============ 硬编码 / 软编码 浅底分段控制器 ============ -->
+        <com.pisces312.streamclip.ui.widget.LcSegmented
+            android:id="@+id/segmentedEncode"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/start_batch_compress" />
+            android:layout_height="44dp"
+            android:layout_marginTop="12dp" />
 
-        <!-- Original video info card -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardOriginalInfo"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:visibility="gone"
-            app:cardElevation="2dp"
-            app:cardCornerRadius="8dp"
-            style="?attr/materialCardViewOutlinedStyle">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="12dp">
-
-                <TextView
-                    android:id="@+id/tvOriginalInfoTitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/original_video_info"
-                    android:textStyle="bold"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/tvOriginalInfo"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textSize="12sp"
-                    android:textIsSelectable="true" />
-
-                <LinearLayout
-                    android:id="@+id/rowOriginalActions"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:orientation="horizontal"
-                    android:visibility="gone">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnOpenOriginalVideo"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minHeight="36dp"
-                        android:text="@string/open_video"
-                        android:textSize="12sp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnOpenOriginalLocation"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:layout_weight="1"
-                        android:minHeight="36dp"
-                        android:text="@string/open_location"
-                        android:textSize="12sp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp" />
-                </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Output video info card (hidden until compression completes) -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardOutputInfo"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:visibility="gone"
-            app:cardElevation="2dp"
-            app:cardCornerRadius="8dp"
-            style="?attr/materialCardViewOutlinedStyle">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="12dp">
-
-                <TextView
-                    android:id="@+id/tvOutputInfoTitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/output_video_info"
-                    android:textStyle="bold"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/tvOutputInfo"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textSize="12sp"
-                    android:textIsSelectable="true" />
-
-                <LinearLayout
-                    android:id="@+id/rowOutputActions"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:orientation="horizontal"
-                    android:visibility="gone">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnOpenOutputVideo"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minHeight="36dp"
-                        android:text="@string/open_video"
-                        android:textSize="12sp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnOpenOutputLocation"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:layout_weight="1"
-                        android:minHeight="36dp"
-                        android:text="@string/open_location"
-                        android:textSize="12sp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp" />
-                </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/recyclerSelectedVideos"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:maxHeight="200dp"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/tvBatchStatus"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textSize="12sp"
-            android:visibility="gone" />
-
+        <!-- 保留 TabLayout 作为数据/回调载体（视觉由 LcSegmented 承担） -->
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/tabLayout"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp">
+            android:layout_height="0dp"
+            android:visibility="gone"
+            app:tabMode="fixed">
 
             <com.google.android.material.tabs.TabItem
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/compress_tab_hw" />
+                android:text="@string/compress_hw" />
 
             <com.google.android.material.tabs.TabItem
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/compress_tab_sw" />
+                android:text="@string/compress_sw" />
         </com.google.android.material.tabs.TabLayout>
 
-        <!-- 硬编码面板 -->
-        <LinearLayout
-            android:id="@+id/panelHardware"
+        <!-- 硬/软编码面板叠放容器：切换时交叉淡化 + 容器高度弹簧过渡，内容不挤压 -->
+        <FrameLayout
+            android:id="@+id/panelSwitchContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:layout_marginTop="12dp">
+
+        <!-- ============ 硬编码参数：紧凑 Bento 列表 ============ -->
+        <com.pisces312.streamclip.ui.widget.LcCard
+            android:id="@+id/panelHardware"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
+                android:orientation="vertical">
 
-                <TextView
-                    android:layout_width="0dp"
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/rowEncoderHw"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/cfg_encoder"
-                    android:textStyle="bold" />
+                    app:lcLabel="@string/cfg_encoder"
+                    app:lcShowInfo="true" />
 
-                <ImageView
-                    android:id="@+id/btnHelpEncoderHw"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_info"
-                    android:contentDescription="@string/info_help" />
-            </LinearLayout>
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
 
-            <Spinner
-                android:id="@+id/spinnerEncoderHw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
-
-                <TextView
-                    android:layout_width="0dp"
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/rowBitrate"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/cfg_bitrate"
-                    android:textStyle="bold" />
+                    app:lcLabel="@string/cfg_bitrate"
+                    app:lcShowInfo="true" />
 
-                <ImageView
-                    android:id="@+id/btnHelpBitrate"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_info"
-                    android:contentDescription="@string/info_help" />
-            </LinearLayout>
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
 
-            <Spinner
-                android:id="@+id/spinnerBitrate"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
-
-                <TextView
-                    android:layout_width="0dp"
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/rowFrameRateHw"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/cfg_framerate"
-                    android:textStyle="bold" />
+                    app:lcLabel="@string/cfg_framerate"
+                    app:lcShowInfo="true" />
 
-                <ImageView
-                    android:id="@+id/btnHelpFrameRateHw"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_info"
-                    android:contentDescription="@string/info_help" />
-            </LinearLayout>
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
 
-            <Spinner
-                android:id="@+id/spinnerFrameRateHw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
-
-                <TextView
-                    android:layout_width="0dp"
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/rowResolutionHw"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/cfg_resolution"
-                    android:textStyle="bold" />
+                    app:lcLabel="@string/cfg_resolution"
+                    app:lcShowInfo="true" />
 
-                <ImageView
-                    android:id="@+id/btnHelpResolutionHw"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_info"
-                    android:contentDescription="@string/info_help" />
-            </LinearLayout>
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
 
-            <Spinner
-                android:id="@+id/spinnerResolutionHw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
-
-                <TextView
-                    android:layout_width="0dp"
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/rowRotationHw"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/cfg_rotation"
-                    android:textStyle="bold" />
+                    app:lcLabel="@string/cfg_rotation"
+                    app:lcShowInfo="true" />
 
-                <ImageView
-                    android:id="@+id/btnHelpRotationHw"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_info"
-                    android:contentDescription="@string/info_help" />
-            </LinearLayout>
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
 
-            <Spinner
-                android:id="@+id/spinnerRotationHw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
-
-                <TextView
-                    android:layout_width="0dp"
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/rowAudioHw"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/cfg_audio"
-                    android:textStyle="bold" />
+                    app:lcLabel="@string/cfg_audio"
+                    app:lcShowInfo="true" />
 
-                <ImageView
-                    android:id="@+id/btnHelpAudioHw"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_info"
-                    android:contentDescription="@string/info_help" />
-            </LinearLayout>
-
-            <Spinner
-                android:id="@+id/spinnerAudioHw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:id="@+id/panelAudioOptionsHw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
+                <!-- 音频详细选项：可打断弹簧展开/收起 -->
                 <LinearLayout
+                    android:id="@+id/panelAudioOptionsHw"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginTop="12dp">
+                    android:orientation="vertical"
+                    android:visibility="gone">
 
-                    <TextView
-                        android:layout_width="0dp"
+                    <com.pisces312.streamclip.ui.widget.LcDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp" />
+
+                    <com.pisces312.streamclip.ui.widget.LcParamRow
+                        android:id="@+id/rowAudioBitrateHw"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/cfg_audio_bitrate"
-                        android:textStyle="bold" />
+                        app:lcLabel="@string/cfg_audio_bitrate"
+                        app:lcShowInfo="true" />
 
-                    <ImageView
-                        android:id="@+id/btnHelpAudioBitrateHw"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/ic_info"
-                        android:contentDescription="@string/info_help" />
-                </LinearLayout>
+                    <com.pisces312.streamclip.ui.widget.LcDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp" />
 
-                <Spinner
-                    android:id="@+id/spinnerAudioBitrateHw"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginTop="12dp">
-
-                    <TextView
-                        android:layout_width="0dp"
+                    <com.pisces312.streamclip.ui.widget.LcParamRow
+                        android:id="@+id/rowAudioSampleRateHw"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/cfg_audio_sample_rate"
-                        android:textStyle="bold" />
-
-                    <ImageView
-                        android:id="@+id/btnHelpAudioSampleRateHw"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/ic_info"
-                        android:contentDescription="@string/info_help" />
+                        app:lcLabel="@string/cfg_audio_sample_rate"
+                        app:lcShowInfo="true" />
                 </LinearLayout>
-
-                <Spinner
-                    android:id="@+id/spinnerAudioSampleRateHw"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp" />
             </LinearLayout>
-        </LinearLayout>
+        </com.pisces312.streamclip.ui.widget.LcCard>
 
-        <!-- 软编码面板 -->
-        <LinearLayout
+        <!-- ============ 软编码参数：紧凑 Bento 列表 ============ -->
+        <com.pisces312.streamclip.ui.widget.LcCard
             android:id="@+id/panelSoftware"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
             android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
+                android:orientation="vertical">
 
-                <TextView
-                    android:layout_width="0dp"
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/rowEncoderSw"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/cfg_encoder"
-                    android:textStyle="bold" />
+                    app:lcLabel="@string/cfg_encoder"
+                    app:lcShowInfo="true" />
 
-                <ImageView
-                    android:id="@+id/btnHelpEncoderSw"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_info"
-                    android:contentDescription="@string/info_help" />
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <!-- CRF 质量滑块行 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            style="@style/Text.Lc.Section"
+                            android:text="@string/cfg_crf" />
+
+                        <com.pisces312.streamclip.ui.widget.LcChip
+                            android:id="@+id/tvCrfValue"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="23" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekBarCrf"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:max="51"
+                        android:progressTint="@color/lc_blue"
+                        android:progressBackgroundTint="@color/lc_switch_off"
+                        android:thumbTint="@color/lc_blue" />
+                </LinearLayout>
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/rowPresetSw"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/cfg_preset"
+                    app:lcShowInfo="true" />
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/rowFrameRateSw"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/cfg_framerate"
+                    app:lcShowInfo="true" />
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/rowResolutionSw"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/cfg_resolution"
+                    app:lcShowInfo="true" />
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/rowRotationSw"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/cfg_rotation"
+                    app:lcShowInfo="true" />
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/rowAudioSw"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/cfg_audio"
+                    app:lcShowInfo="true" />
+
+                <LinearLayout
+                    android:id="@+id/panelAudioOptionsSw"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <com.pisces312.streamclip.ui.widget.LcDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp" />
+
+                    <com.pisces312.streamclip.ui.widget.LcParamRow
+                        android:id="@+id/rowAudioBitrateSw"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:lcLabel="@string/cfg_audio_bitrate"
+                        app:lcShowInfo="true" />
+
+                    <com.pisces312.streamclip.ui.widget.LcDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp" />
+
+                    <com.pisces312.streamclip.ui.widget.LcParamRow
+                        android:id="@+id/rowAudioSampleRateSw"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:lcLabel="@string/cfg_audio_sample_rate"
+                        app:lcShowInfo="true" />
+                </LinearLayout>
             </LinearLayout>
+        </com.pisces312.streamclip.ui.widget.LcCard>
 
-            <Spinner
-                android:id="@+id/spinnerEncoderSw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
+        </FrameLayout>
+
+        <!-- ============ 原始 / 输出视频信息 ============ -->
+        <com.pisces312.streamclip.ui.widget.LcCard
+            android:id="@+id/cardOriginalInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:padding="14dp"
+            android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
+                android:orientation="vertical">
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:id="@+id/tvOriginalInfoTitle"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/cfg_crf"
-                    android:textStyle="bold" />
+                    style="@style/Text.Lc.Section"
+                    android:text="@string/original_video_info" />
 
-                <ImageView
-                    android:id="@+id/btnHelpCrf"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_info"
-                    android:contentDescription="@string/info_help" />
+                <TextView
+                    android:id="@+id/tvOriginalInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    style="@style/Text.Lc.BodySecondary"
+                    android:textIsSelectable="true" />
+
+                <!-- 与输入文件关联的操作（对齐上游：按钮跟着信息卡走） -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <com.pisces312.streamclip.ui.widget.LcSecondaryButton
+                        android:id="@+id/btnOpenInputVideo"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:minHeight="@dimen/button_compact_height"
+                        android:text="@string/open_video" />
+
+                    <com.pisces312.streamclip.ui.widget.LcSecondaryButton
+                        android:id="@+id/btnOpenInputLocation"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="8dp"
+                        android:minHeight="@dimen/button_compact_height"
+                        android:text="@string/open_location" />
+                </LinearLayout>
             </LinearLayout>
+        </com.pisces312.streamclip.ui.widget.LcCard>
+
+        <com.pisces312.streamclip.ui.widget.LcCard
+            android:id="@+id/cardOutputInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:padding="14dp"
+            android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <SeekBar
-                    android:id="@+id/seekBarCrf"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:max="51" />
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/tvCrfValue"
-                    android:layout_width="48dp"
+                    android:id="@+id/tvOutputInfoTitle"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="23" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
+                    style="@style/Text.Lc.Section"
+                    android:text="@string/output_video_info" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:id="@+id/tvOutputInfo"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/cfg_preset"
-                    android:textStyle="bold" />
+                    android:layout_marginTop="6dp"
+                    style="@style/Text.Lc.BodySecondary"
+                    android:textIsSelectable="true" />
 
-                <ImageView
-                    android:id="@+id/btnHelpPreset"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_info"
-                    android:contentDescription="@string/info_help" />
-            </LinearLayout>
-
-            <Spinner
-                android:id="@+id/spinnerPresetSw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
-
-                <TextView
-                    android:layout_width="0dp"
+                <!-- 与输出文件关联的操作（对齐上游 + 保留复制路径/分享） -->
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/cfg_framerate"
-                    android:textStyle="bold" />
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
 
-                <ImageView
-                    android:id="@+id/btnHelpFrameRateSw"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_info"
-                    android:contentDescription="@string/info_help" />
-            </LinearLayout>
+                    <com.pisces312.streamclip.ui.widget.LcSecondaryButton
+                        android:id="@+id/btnOpenOutputVideo"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:minHeight="@dimen/button_compact_height"
+                        android:text="@string/open_video" />
 
-            <Spinner
-                android:id="@+id/spinnerFrameRateSw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/cfg_resolution"
-                    android:textStyle="bold" />
-
-                <ImageView
-                    android:id="@+id/btnHelpResolutionSw"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_info"
-                    android:contentDescription="@string/info_help" />
-            </LinearLayout>
-
-            <Spinner
-                android:id="@+id/spinnerResolutionSw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/cfg_rotation"
-                    android:textStyle="bold" />
-
-                <ImageView
-                    android:id="@+id/btnHelpRotationSw"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_info"
-                    android:contentDescription="@string/info_help" />
-            </LinearLayout>
-
-            <Spinner
-                android:id="@+id/spinnerRotationSw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="12dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/cfg_audio"
-                    android:textStyle="bold" />
-
-                <ImageView
-                    android:id="@+id/btnHelpAudioSw"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_info"
-                    android:contentDescription="@string/info_help" />
-            </LinearLayout>
-
-            <Spinner
-                android:id="@+id/spinnerAudioSw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
-
-            <LinearLayout
-                android:id="@+id/panelAudioOptionsSw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
+                    <com.pisces312.streamclip.ui.widget.LcSecondaryButton
+                        android:id="@+id/btnOpenOutputLocation"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="8dp"
+                        android:minHeight="@dimen/button_compact_height"
+                        android:text="@string/open_location" />
+                </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginTop="12dp">
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
 
-                    <TextView
+                    <com.pisces312.streamclip.ui.widget.LcSecondaryButton
+                        android:id="@+id/btnCopyPath"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="@string/cfg_audio_bitrate"
-                        android:textStyle="bold" />
+                        android:minHeight="@dimen/button_compact_height"
+                        android:text="@string/copy_path" />
 
-                    <ImageView
-                        android:id="@+id/btnHelpAudioBitrateSw"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/ic_info"
-                        android:contentDescription="@string/info_help" />
-                </LinearLayout>
-
-                <Spinner
-                    android:id="@+id/spinnerAudioBitrateSw"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginTop="12dp">
-
-                    <TextView
+                    <com.pisces312.streamclip.ui.widget.LcSecondaryButton
+                        android:id="@+id/btnShare"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="@string/cfg_audio_sample_rate"
-                        android:textStyle="bold" />
-
-                    <ImageView
-                        android:id="@+id/btnHelpAudioSampleRateSw"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/ic_info"
-                        android:contentDescription="@string/info_help" />
+                        android:layout_marginStart="8dp"
+                        android:minHeight="@dimen/button_compact_height"
+                        android:text="@string/share" />
                 </LinearLayout>
-
-                <Spinner
-                    android:id="@+id/spinnerAudioSampleRateSw"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp" />
             </LinearLayout>
-        </LinearLayout>
+        </com.pisces312.streamclip.ui.widget.LcCard>
 
+        <!-- 批量队列 -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerSelectedVideos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:maxHeight="220dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvBatchStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            style="@style/Text.Lc.BodySecondary"
+            android:visibility="gone" />
+
+        <!-- ============ 进度 ============ -->
         <ProgressBar
             android:id="@+id/progressBar"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:progressTint="@color/lc_blue"
+            android:progressBackgroundTint="@color/lc_switch_off"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/tvProgress"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:visibility="gone"
-            android:textSize="12sp" />
+            android:layout_marginTop="6dp"
+            style="@style/Text.Lc.BodySecondary"
+            android:visibility="gone" />
+
+
+        <!-- ============ 底部主 CTA ============ -->
+        <com.pisces312.streamclip.ui.widget.LcPrimaryButton
+            android:id="@+id/btnCompress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/start_batch_compress" />
+
+        <!-- ============ 隐藏的数据载体：Spinner（仅承担选中值，不参与显示） ============ -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <Spinner android:id="@+id/spinnerEncoderHw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerBitrate" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerFrameRateHw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerResolutionHw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerAudioHw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerAudioBitrateHw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerAudioSampleRateHw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerRotationHw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+            <Spinner android:id="@+id/spinnerEncoderSw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerPresetSw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerFrameRateSw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerResolutionSw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerAudioSw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerAudioBitrateSw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerAudioSampleRateSw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Spinner android:id="@+id/spinnerRotationSw" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </LinearLayout>
 
     </LinearLayout>
 </ScrollView>
+
+    <!-- 底部弹簧选择面板：可跟手拖拽、可连续打断 -->
+    <com.pisces312.streamclip.ui.spring.SpringSheet
+        android:id="@+id/paramSheet"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+</FrameLayout>

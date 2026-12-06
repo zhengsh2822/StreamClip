@@ -26,9 +26,9 @@
 
     <application
         android:allowBackup="true"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@drawable/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.StreamClip"
         tools:targetApi="36">
@@ -47,6 +47,13 @@
 
         <activity
             android:name=".ui.TabOrderActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity"
+            android:theme="@style/Theme.StreamClip" />
+
+        <!-- 设置页：由主界面右上角齿轮打开，不进顶部导航栏 -->
+        <activity
+            android:name=".ui.SettingsActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity"
             android:theme="@style/Theme.StreamClip" />

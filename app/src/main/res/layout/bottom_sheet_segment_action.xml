@@ -1,47 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 选区操作面板内容（背景与圆角由 SpringSheet 提供，可跟手拖拽、可连续打断） -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="16dp"
-    android:background="@color/gray_800">
+    android:orientation="vertical">
 
     <TextView
         android:id="@+id/tvSelectionInfo"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/teal_200"
-        android:textSize="14sp"
+        style="@style/Text.Lc.BodySecondary"
         android:paddingBottom="12dp" />
 
-    <TextView
+    <com.pisces312.streamclip.ui.widget.LcParamRow
         android:id="@+id/action_delete_selected"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:text="@string/ae_delete_selected"
-        android:textColor="@color/white"
-        android:textSize="15sp"
-        android:gravity="center_vertical"
-        android:background="?attr/selectableItemBackground" />
+        android:layout_height="wrap_content"
+        app:lcLabel="@string/ae_delete_selected"
+        app:lcShowChevron="false"
+        xmlns:app="http://schemas.android.com/apk/res-auto" />
 
-    <TextView
+    <com.pisces312.streamclip.ui.widget.LcDivider
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+    <com.pisces312.streamclip.ui.widget.LcParamRow
         android:id="@+id/action_delete_others"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:text="@string/ae_delete_others"
-        android:textColor="@color/white"
-        android:textSize="15sp"
-        android:gravity="center_vertical"
-        android:background="?attr/selectableItemBackground" />
+        android:layout_height="wrap_content"
+        app:lcLabel="@string/ae_delete_others"
+        app:lcShowChevron="false"
+        xmlns:app="http://schemas.android.com/apk/res-auto" />
 
-    <TextView
+    <com.pisces312.streamclip.ui.widget.LcDivider
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+    <com.pisces312.streamclip.ui.widget.LcParamRow
         android:id="@+id/action_cancel"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:text="@string/cancel"
-        android:textColor="#AAAAAA"
-        android:textSize="15sp"
-        android:gravity="center_vertical"
-        android:background="?attr/selectableItemBackground" />
+        android:layout_height="wrap_content"
+        app:lcLabel="@string/cancel"
+        app:lcShowChevron="false"
+        xmlns:app="http://schemas.android.com/apk/res-auto" />
 
 </LinearLayout>

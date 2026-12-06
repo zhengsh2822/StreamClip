@@ -17,6 +17,7 @@ import com.pisces312.streamclip.BaseActivity
 import androidx.documentfile.provider.DocumentFile
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.LcToast
 import com.pisces312.streamclip.audio.AudioDecoder
 import com.pisces312.streamclip.audio.AudioEncoder
 import com.pisces312.streamclip.audio.AudioPlayer
@@ -150,7 +151,9 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
         val mode = intent.getStringExtra(EXTRA_MODE) ?: MODE_EDIT
         LogCollector.i(TAG, "onCreate: mode=$mode")
         if (mode == MODE_RECORD) {
-            Toast.makeText(this, getString(R.string.ae_recording_dev), Toast.LENGTH_SHORT).show()
+            // 录音未实现（等上游）。这里只做兜底退出：本 Activity 在 onCreate 就 finish，
+            // 窗口不会被绘制，任何挂在本窗口上的 LcToast 都看不见 ——
+            // 面向用户的"开发中"提示由入口页 AudioEditorFragment 负责。
             finish()
             return
         }
@@ -160,7 +163,8 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
         if (audioUriStr != null) {
             loadAudio(Uri.parse(audioUriStr), loadMode)
         } else {
-            Toast.makeText(this, getString(R.string.ae_no_audio_file), Toast.LENGTH_SHORT).show()
+            // 兜底：入口页必定带 URI 进来。这里同样不能弹 LcToast（onCreate 里 finish 时窗口不绘制），
+            // 只静默退出，避免"提示看不见"的同类问题。
             finish()
         }
     }
@@ -221,7 +225,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
         binding.spinnerExportFormat.setText(formatOptions[0], false)
 
         // Sample rate spinner
-         val sampleRateOptions = listOf(getString(R.string.cfg_original), "44100 Hz", "48000 Hz", "22050 Hz", "16000 Hz")
+        val sampleRateOptions = listOf(getString(R.string.cfg_original), "44100 Hz", "48000 Hz", "22050 Hz", "16000 Hz")
         val sampleRateAdapter = android.widget.ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, sampleRateOptions)
         binding.spinnerSampleRate.setAdapter(sampleRateAdapter)
         binding.spinnerSampleRate.setText(sampleRateOptions[0], false)
@@ -232,7 +236,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
         binding.spinnerBitrateMode.setAdapter(bitrateModeAdapter)
         binding.spinnerBitrateMode.setText(bitrateModeOptions[0], false)
 
-        // Cascading: format change 鈫?show/hide bitrate controls
+        // Cascading: format change →show/hide bitrate controls
         binding.spinnerExportFormat.setOnItemClickListener { _, _, _, _ -> updateExportSettingsVisibility() }
         binding.spinnerBitrateMode.setOnItemClickListener { _, _, _, _ -> updateBitrateSlider() }
 
@@ -245,7 +249,13 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
 
             if (isVbr) {
                 when (format) {
-                    AudioEncoder.OutputFormat.MP3 -> binding.tvBitrateValue.text = "${value.toInt()} (≤${listOf(245,225,190,175,150,130,110,95,80,65)[value.toInt().coerceIn(0,9)]} kbps)"
+                    // VBR MP3：显示目标码率估值（原代码此处的 ≈ 字符曾被错误转码成乱码）
+                    AudioEncoder.OutputFormat.MP3 -> {
+                        val kbps = listOf(245, 225, 190, 175, 150, 130, 110, 95, 80, 65)
+                            .get(value.toInt().coerceIn(0, 9))
+                        binding.tvBitrateValue.text =
+                            getString(R.string.audio_bitrate_approx, value.toInt(), kbps)
+                    }
                     AudioEncoder.OutputFormat.OPUS -> binding.tvBitrateValue.text = "${value.toInt()} kbps"
                     else -> binding.tvBitrateValue.text = "${value.toInt()}"
                 }
@@ -334,12 +344,14 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
                 LogCollector.e(TAG, "loadAudio failed: ${e.javaClass.simpleName}: ${e.message}", e)
                 Log.e(TAG, "Failed to load audio", e)
                 withContext(Dispatchers.Main) {
-                    AlertDialog.Builder(this@AudioEditorActivity)
-                        .setTitle(getString(R.string.error))
-                        .setMessage("${e.javaClass.simpleName}: ${e.message}")
-                        .setPositiveButton(getString(R.string.ok)) { _, _ -> finish() }
-                        .setCancelable(false)
-                        .show()
+                    LcAlert.show(
+                        context = this@AudioEditorActivity,
+                        title = getString(R.string.error),
+                        message = "${e.javaClass.simpleName}: ${e.message}",
+                        positive = getString(R.string.ok),
+                        onPositive = { finish() },
+                        cancelable = false
+                    )
                 }
             }
         }
@@ -444,7 +456,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
         LogCollector.i(TAG, "loadFastPreview: preview waveform in ${previewMs}ms, frames=${previewResult.numFrames}")
 
         // Show waveform immediately
-        binding.tvLoadingPercent.text = getString(R.string.ae_waveform_ready)
+        binding.tvLoadingPercent.text = getString(R.string.waveform_loaded)
 
         val waveform = WaveformProcessor.processFromGains(
             previewResult.frameGains,
@@ -595,7 +607,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
     private fun startPlayback() {
         val p = player
         if (p == null) {
-             Toast.makeText(this, getString(R.string.ae_decoding_wait), Toast.LENGTH_SHORT).show()
+             LcToast.show(this, getString(R.string.decoding_wait))
             return
         }
         // 清除旧的轮询回调，防止多次调用后 handler 队列堆积
@@ -736,7 +748,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
         val dir = DocumentFile.fromTreeUri(this, dirUri)
         val outputFile = dir?.createFile(format.mimeType, outputFileName)
         if (outputFile == null) {
-            Toast.makeText(this, getString(R.string.ae_cannot_create_file, outputFileName), Toast.LENGTH_LONG).show()
+            LcToast.show(this, getString(R.string.ae_cannot_create_file, outputFileName))
             return
         }
 
@@ -769,9 +781,9 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
                 val isVbr = bitrateModeText == getString(R.string.ae_vbr)
                 val sliderValue = binding.sliderBitrate.value.toInt()
 
-                // CBR: slider = kbps (64-320) 鈫?bitrate in bps
-                // VBR MP3/M4A: slider = quality index 鈫?vbrQuality
-                // VBR Opus: slider = kbps (32-256) 鈫?bitrate in bps
+                // CBR: slider = kbps (64-320) →bitrate in bps
+                // VBR MP3/M4A: slider = quality index →vbrQuality
+                // VBR Opus: slider = kbps (32-256) →bitrate in bps
                 val bitrateBps: Int
                 val vbrQuality: Int
                 if (isVbr) {
@@ -824,22 +836,21 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
 
                     val fullPath = resolveExportPath(dirUri, outputFileName)
                     binding.tvStatus.text = getString(R.string.ae_saved, fullPath)
-                    Toast.makeText(this@AudioEditorActivity,
-                        getString(R.string.ae_saved, fullPath), Toast.LENGTH_LONG).show()
+                    LcToast.show(this@AudioEditorActivity, getString(R.string.ae_saved, fullPath))
                 } else {
                     tempOutput.delete()
                     // SAF 文档在编码前就建好了，失败时必须删掉，否则输出目录留下 0 字节空文件
                     outputFile.delete()
                     LogCollector.e(TAG, "performExport: FFmpeg failed: ${result.errorMessage}")
                     binding.tvStatus.text = result.errorMessage
-                    Toast.makeText(this@AudioEditorActivity, getString(R.string.ae_export_failed), Toast.LENGTH_LONG).show()
+                    LcToast.show(this@AudioEditorActivity, getString(R.string.ae_export_failed))
                 }
             } catch (e: Exception) {
                 LogCollector.e(TAG, "performExport exception: ${e.javaClass.simpleName}: ${e.message}", e)
                 tempOutput.delete()
                 outputFile.delete()
                 binding.tvStatus.text = getString(R.string.ae_export_error, e.message ?: "")
-                Toast.makeText(this@AudioEditorActivity, getString(R.string.ae_export_error, e.message ?: ""), Toast.LENGTH_LONG).show()
+                LcToast.show(this@AudioEditorActivity, getString(R.string.ae_export_error, e.message ?: ""))
             } finally {
                 binding.progressBar.visibility = View.GONE
                 setExportButtonsEnabled(true)
@@ -896,7 +907,8 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
                     binding.sliderBitrate.valueTo = 9f
                     binding.sliderBitrate.stepSize = 1f
                     binding.sliderBitrate.value = 4f
-                    binding.tvBitrateValue.text = "4 (≤75 kbps)"
+                    binding.tvBitrateValue.text =
+                        getString(R.string.audio_bitrate_approx, 4, 75)
                 }
                 AudioEncoder.OutputFormat.M4A -> {
                     binding.sliderBitrate.valueFrom = 1f
@@ -930,7 +942,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
 
         binding.tvStartTime.text = formatTime(binding.waveformView.pixelsToMillisecs(startPos))
 
-        // Total duration from decoded audio 鈥?stays correct after splice
+        // Total duration from decoded audio —stays correct after splice
         val decoded = decodedAudio
         if (decoded != null && decoded.sampleRate > 0) {
             val totalMs = (decoded.numSamples.toDouble() / decoded.sampleRate * 1000).toInt()
@@ -980,7 +992,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
 
     private fun performUndo() {
         if (undoStack.isEmpty()) {
-            Toast.makeText(this, getString(R.string.ae_nothing_to_undo), Toast.LENGTH_SHORT).show()
+            LcToast.show(this, getString(R.string.ae_nothing_to_undo))
             return
         }
         val state = undoStack.removeLast()
@@ -995,7 +1007,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
             binding.waveformView.setSelection(selectionStartPx, selectionEndPx)
         }
         updateDisplay()
-        Toast.makeText(this, getString(R.string.ae_undone), Toast.LENGTH_SHORT).show()
+        LcToast.show(this, getString(R.string.ae_undone))
     }
 
     // === PCM Splice ===
@@ -1016,7 +1028,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
         val newNumSamples = if (keepBefore) beforeCount else afterCount
 
         if (newNumSamples <= 0) {
-            Toast.makeText(this, getString(R.string.ae_delete_all_warning), Toast.LENGTH_SHORT).show()
+            LcToast.show(this, getString(R.string.ae_delete_all_warning))
             return
         }
 
@@ -1081,7 +1093,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
     override fun waveformTouchStart(x: Float) {
         // 播放中禁止波形交互，简化状态管理
         if (isPlaying) {
-            Toast.makeText(this, getString(R.string.ae_pause_first), Toast.LENGTH_SHORT).show()
+            LcToast.show(this, getString(R.string.ae_pause_first))
             return
         }
         val pos = binding.waveformView.getOffset() + x.toInt()
@@ -1108,7 +1120,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
                     isAdjustingBoundary = false
                 }
                 else -> {
-                    // Touch outside selection 鈥?clear existing selection, start new one
+                    // Touch outside selection —clear existing selection, start new one
                     clearSelectionState()
             updateEditActionsState()
                     binding.waveformView.clearSelection()
@@ -1245,7 +1257,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
     }
 
     override fun waveformDraw() {
-        // Sync offset from view 鈥?keeps Activity in sync with scrollbar drags
+        // Sync offset from view —keeps Activity in sync with scrollbar drags
         offset = binding.waveformView.getOffset()
         if (!isPlaying) {
             // Show cursor position time if set, otherwise show left edge time
@@ -1294,7 +1306,8 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
         val endMs = binding.waveformView.pixelsToMillisecs(selectionEndPx)
         val durationMs = endMs - startMs
 
-        val bottomSheet = BottomSheetDialog(this)
+        // 底部弹簧面板：可跟手拖拽回收，展开/回收均可连续打断
+        val sheet = com.pisces312.streamclip.ui.spring.SpringSheet(this)
         val view = layoutInflater.inflate(R.layout.bottom_sheet_segment_action, null)
 
         view.findViewById<android.widget.TextView>(R.id.tvSelectionInfo).text =
@@ -1302,20 +1315,28 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
 
         view.findViewById<View>(R.id.action_delete_selected).setOnClickListener {
             performDeleteSelected(startMs, endMs)
-            bottomSheet.dismiss()
+            sheet.dismiss()
         }
 
         view.findViewById<View>(R.id.action_delete_others).setOnClickListener {
             performKeepOnly(startMs, endMs)
-            bottomSheet.dismiss()
+            sheet.dismiss()
         }
 
         view.findViewById<View>(R.id.action_cancel).setOnClickListener {
-            bottomSheet.dismiss()
+            sheet.dismiss()
         }
 
-        bottomSheet.setContentView(view)
-        bottomSheet.show()
+        sheet.setContent(view)
+        val root = window.decorView as android.view.ViewGroup
+        root.addView(
+            sheet,
+            android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        sheet.show()
     }
 
     private fun performDeleteSelected(delStartMs: Int, delEndMs: Int) {
@@ -1323,7 +1344,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
         val currentEndMs = binding.waveformView.pixelsToMillisecs(endPos)
 
         if (delStartMs <= currentStartMs && delEndMs >= currentEndMs) {
-            Toast.makeText(this, getString(R.string.ae_delete_all_warning), Toast.LENGTH_SHORT).show()
+            LcToast.show(this, getString(R.string.ae_delete_all_warning))
             return
         }
 
@@ -1349,7 +1370,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
             splicePcm(delStartMs, delEndMs, keepBefore = true)
         }
 
-        Toast.makeText(this, getString(R.string.ae_deleted_selected), Toast.LENGTH_SHORT).show()
+        LcToast.show(this, getString(R.string.ae_deleted_selected))
     }
 
     private fun performKeepOnly(keepStartMs: Int, keepEndMs: Int) {
@@ -1382,7 +1403,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
             stopLoopPlayback()
             updateDisplay()
         } else {
-            // Middle keep: splice PCM 鈥?delete the part before keepStart and after keepEnd
+            // Middle keep: splice PCM —delete the part before keepStart and after keepEnd
             // First delete after keepEnd (keep the part before keepEnd = the full range up to keepEnd)
             splicePcm(keepEndMs, currentEndMs, keepBefore = true)
             // Then adjust startPos
@@ -1390,7 +1411,7 @@ class AudioEditorActivity : BaseActivity(), WaveformView.WaveformListener {
             updateDisplay()
         }
 
-        Toast.makeText(this, getString(R.string.ae_deleted_others), Toast.LENGTH_SHORT).show()
+        LcToast.show(this, getString(R.string.ae_deleted_others))
     }
 
     // === Menu ===

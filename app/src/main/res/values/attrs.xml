@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 2026 设计系统自定义属性 -->
+
+    <!-- 参数行 -->
+    <declare-styleable name="LcParamRow">
+        <attr name="lcLabel" format="string" />
+        <attr name="lcValue" format="string" />
+        <attr name="lcHint" format="string" />
+        <attr name="lcShowInfo" format="boolean" />
+        <attr name="lcShowChevron" format="boolean" />
+        <attr name="lcIcon" format="reference" />
+    </declare-styleable>
+
+    <!-- 开关行 -->
+    <declare-styleable name="LcSwitchRow">
+        <attr name="lcLabel" />
+        <attr name="lcDescription" format="string" />
+        <attr name="lcChecked" format="boolean" />
+    </declare-styleable>
+
+    <!-- 值胶囊 / 徽章 -->
+    <declare-styleable name="LcBadge">
+        <attr name="lcTone" format="enum">
+            <enum name="mint" value="0" />
+            <enum name="blue" value="1" />
+            <enum name="amber" value="2" />
+            <enum name="rose" value="3" />
+            <enum name="muted" value="4" />
+        </attr>
+    </declare-styleable>
+</resources>

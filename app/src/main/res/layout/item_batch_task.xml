@@ -1,25 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.cardview.widget.CardView
+<!-- 批量任务项：纯白 Bento 卡 + G2 连续圆角 -->
+<com.pisces312.streamclip.ui.widget.LcCard
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="8dp"
-    app:cardCornerRadius="8dp"
-    app:cardElevation="2dp">
+    android:layout_marginBottom="8dp"
+    android:padding="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:padding="12dp"
         android:gravity="center_vertical">
 
         <ImageView
             android:id="@+id/ivStatus"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:padding="4dp" />
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:padding="8dp"
+            android:background="@drawable/bg_lc_icon_button" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -30,10 +29,13 @@
 
             <TextView
                 android:id="@+id/tvFileName"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textSize="14sp"
+                android:textSize="@dimen/text_body"
                 android:maxLines="1"
+                android:textColor="@color/lc_ink_primary"
+                android:fontFamily="@font/font_misans"
+                android:includeFontPadding="false"
                 android:ellipsize="middle" />
 
             <ProgressBar
@@ -41,21 +43,28 @@
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
                 android:layout_height="4dp"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="6dp"
+                android:progressTint="@color/lc_blue"
+                android:progressBackgroundTint="@color/lc_switch_off"
                 android:visibility="gone" />
 
             <TextView
                 android:id="@+id/tvStatus"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textSize="12sp"
-                android:layout_marginTop="2dp" />
+                android:textSize="@dimen/text_caption"
+                android:layout_marginTop="3dp"
+                android:textColor="@color/lc_ink_muted"
+                android:fontFamily="@font/font_misans"
+                android:includeFontPadding="false" />
         </LinearLayout>
 
         <ImageButton
             android:id="@+id/btnAction"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless" />
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:padding="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:tint="@color/lc_ink_muted" />
     </LinearLayout>
-</androidx.cardview.widget.CardView>
+</com.pisces312.streamclip.ui.widget.LcCard>

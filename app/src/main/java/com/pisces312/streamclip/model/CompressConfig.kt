@@ -1,5 +1,8 @@
 package com.pisces312.streamclip.model
 
+import androidx.annotation.StringRes
+import com.pisces312.streamclip.R
+
 data class CompressConfig(
     val encoder: String = "h264_mediacodec",
     val bitrate: Int = 2000,           // 硬编码码率 (kbps)
@@ -15,15 +18,17 @@ data class CompressConfig(
     val copyMetadata: Boolean = true   // Copy all metadata from source
 ) : java.io.Serializable {
     /**
-     * @param colorTransfer `color_transfer` from probe (`bt709`, `arib-std-b67`, `smpte2084`, ...),
-     *        empty when unknown. Only used to detect HDR — see the note inside about why no colour
-     *        tag is written to the output.
+     * @param colorSpace color_space from probe (e.g. "bt709"), empty for SDR
+     * @param colorPrimaries color_primaries from probe (e.g. "bt709"), empty for SDR
+     * @param colorTransfer color_transfer from probe (e.g. "bt709"/"arib-std-b67"/"smpte2084"), empty for SDR
      */
     fun toFFmpegCommand(
         inputPath: String,
         outputPath: String,
         sourceWidth: Int = 1920,
         sourceHeight: Int = 1080,
+        colorSpace: String = "",
+        colorPrimaries: String = "",
         colorTransfer: String = ""
     ): String {
         val cmd = StringBuilder("-y ")
@@ -48,26 +53,12 @@ data class CompressConfig(
 
         val isHdr = colorTransfer == "arib-std-b67" || colorTransfer == "smpte2084"
 
-        // Colour tags are deliberately NOT forced here.
-        //
-        // The old block passed -color_primaries / -color_trc / -colorspace / -color_range tv, but
-        // none of them did what it looked like:
-        //   - `-color_primaries` and `-color_trc` are input-side options; measured against a real
-        //     recording they never reached the encoder context, so neither VUI nor `colr` changed.
-        //   - `-colorspace` does reach the encoder, but writing only the matrix leaves primaries
-        //     and transfer coming from the bitstream — one file with two sources of truth.
-        //   - `-color_range tv` is a no-op for full-range sources (`yuvj420p`); output stays `pc`,
-        //     which is what the pixel data actually is.
-        // Encoding with and without the whole block produces byte-identical files (md5 equal),
-        // so removing it is behaviour-preserving.
-        //
-        // ffmpeg fills the encoder context from the first decoded frame, so the output carries
-        // whatever the source *bitstream* signalled (VUI). Vendor recordings can disagree with
-        // their own container: the HONOR sample writes bt470bg/smpte170m into `colr` while its
-        // HEVC VUI says bt709/sRGB, and decoders only honour the VUI. Preserving the bitstream
-        // keeps playback identical — see AGENTS.md "陷阱 9".
-        // If colour tags ever must be forced, use
-        // `-vf setparams=color_primaries=…:color_trc=…:colorspace=…:range=…` instead.
+        // 色彩参数已按上游 v2.3.0 移除（原 -color_primaries / -color_trc / -colorspace /
+        // -color_range tv）：
+        // - color_primaries / color_trc 属于**输入侧**选项，写在输出侧不生效；
+        // - colorspace 只写矩阵，会让容器与码流各说一半；
+        // - color_range tv 对全范围源是空操作（实测带与不带输出逐字节相同）。
+        // 容器 colr 标签由压缩完成后的 Mp4MetadataUtils.copyColorTag() 原样移植负责。
 
         if (isHdr) {
 
@@ -124,8 +115,10 @@ data class CompressConfig(
             }
         }
 
-        // Note: hevc_metadata BSF was tested to force VUI into the bitstream but causes playback
-        // issues (video freezes on one frame), so it is not used.
+        // Note: hevc_metadata BSF to write VUI was tested but causes playback issues
+        // (video freezes on one frame). Only container-level nclx box flags are used.
+        // On Android, ffprobe reads bitstream VUI (empty → bt470bg default),
+        // while desktop ffprobe reads both VUI and nclx box → correct values.
 
         // Format: use MOV format to preserve GPS metadata (moov/udta/xyz atom)
         // Android MediaMetadataRetriever reads xyz atom, not loci
@@ -137,92 +130,95 @@ data class CompressConfig(
     }
     
     companion object {
+        // 所有选项标签一律存**字符串资源 id**，由使用处 getString() 取文案，
+        // 保证切换语言时下拉选项跟随翻译（历史坑：这里曾直接写死中文）。
+
         // Hardware encoders
         val HW_ENCODERS = listOf(
-            "h264_mediacodec" to "H.264 硬件",
-            "hevc_mediacodec" to "H.265 硬件"
+            "h264_mediacodec" to R.string.encoder_h264_hw,
+            "hevc_mediacodec" to R.string.encoder_h265_hw
         )
-        
+
         // Software encoders
         val SW_ENCODERS = listOf(
-            "libx264" to "H.264 软件",
-            "libx265" to "H.265 软件"
+            "libx264" to R.string.encoder_h264_sw,
+            "libx265" to R.string.encoder_h265_sw
         )
-        
+
         val BITRATES = listOf(
-            500 to "500 Kbps",
-            1000 to "1 Mbps",
-            2000 to "2 Mbps",
-            4000 to "4 Mbps",
-            8000 to "8 Mbps",
-            12000 to "12 Mbps"
+            500 to R.string.br_500k,
+            1000 to R.string.br_1m,
+            2000 to R.string.br_2m,
+            4000 to R.string.br_4m,
+            8000 to R.string.br_8m,
+            12000 to R.string.br_12m
         )
-        
+
         // Scale factor options for resolution reduction
         data class ScaleFactor(
             val id: String,
             val factor: Float,
-            val label: String
+            @StringRes val labelRes: Int
         )
 
         val SCALE_FACTORS = listOf(
-            ScaleFactor("scale_1_5", 1.5f, "缩小 1.5×"),
-            ScaleFactor("scale_2_25", 2.25f, "缩小 2.25×"),
-            ScaleFactor("scale_3_0", 3.0f, "缩小 3.0×")
+            ScaleFactor("scale_1_5", 1.5f, R.string.scale_1_5),
+            ScaleFactor("scale_2_25", 2.25f, R.string.scale_2_25),
+            ScaleFactor("scale_3_0", 3.0f, R.string.scale_3_0)
         )
 
         val PRESETS = listOf(
-            "ultrafast" to "极快",
-            "superfast" to "很快",
-            "veryfast" to "非常快",
-            "faster" to "更快",
-            "fast" to "快",
-            "medium" to "中等",
-            "slow" to "慢",
-            "slower" to "更慢",
-            "veryslow" to "极慢"
+            "ultrafast" to R.string.preset_ultrafast,
+            "superfast" to R.string.preset_superfast,
+            "veryfast" to R.string.preset_veryfast,
+            "faster" to R.string.preset_faster,
+            "fast" to R.string.preset_fast,
+            "medium" to R.string.preset_medium,
+            "slow" to R.string.preset_slow,
+            "slower" to R.string.preset_slower,
+            "veryslow" to R.string.preset_veryslow
         )
 
         val AUDIO_ENCODERS = listOf(
-            "none" to "无",
-            "copy" to "复制",
-            "aac" to "AAC",
-            "libmp3lame" to "MP3",
-            "flac" to "FLAC"
+            "none" to R.string.opt_none,
+            "copy" to R.string.cfg_copy,
+            "aac" to R.string.fmt_aac,
+            "libmp3lame" to R.string.fmt_mp3,
+            "flac" to R.string.fmt_flac
         )
 
         val AUDIO_BITRATES = listOf(
-            "copy" to "复制",
-            "64" to "64 kbps",
-            "96" to "96 kbps",
-            "128" to "128 kbps",
-            "192" to "192 kbps",
-            "256" to "256 kbps",
-            "320" to "320 kbps"
+            "copy" to R.string.cfg_copy,
+            "64" to R.string.abr_64,
+            "96" to R.string.abr_96,
+            "128" to R.string.abr_128,
+            "192" to R.string.abr_192,
+            "256" to R.string.abr_256,
+            "320" to R.string.abr_320
         )
 
         val AUDIO_SAMPLE_RATES = listOf(
-            "copy" to "复制",
-            "22050" to "22050 Hz",
-            "44100" to "44100 Hz",
-            "48000" to "48000 Hz"
+            "copy" to R.string.cfg_copy,
+            "22050" to R.string.asr_22050,
+            "44100" to R.string.asr_44100,
+            "48000" to R.string.asr_48000
         )
 
         val FRAME_RATES = listOf(
-            "original" to "原始",
-            "24" to "24 fps",
-            "25" to "25 fps",
-            "30" to "30 fps",
-            "60" to "60 fps"
+            "original" to R.string.cfg_original,
+            "24" to R.string.fr_24,
+            "25" to R.string.fr_25,
+            "30" to R.string.fr_30,
+            "60" to R.string.fr_60
         )
 
         // Rotation options (tkhd display matrix, zero-loss)
         val ROTATIONS = listOf(
-            -1 to "保持不变",
-            0 to "0°",
-            90 to "90°",
-            180 to "180°",
-            270 to "270°"
+            -1 to R.string.rot_keep,
+            0 to R.string.rot_0,
+            90 to R.string.rot_90,
+            180 to R.string.rot_180,
+            270 to R.string.rot_270
         )
 
         // Help texts

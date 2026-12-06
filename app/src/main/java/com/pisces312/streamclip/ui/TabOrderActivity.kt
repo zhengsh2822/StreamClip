@@ -7,6 +7,7 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.LcToast
 import com.pisces312.streamclip.adapter.TabOrderAdapter
 import com.pisces312.streamclip.databinding.ActivityTabOrderBinding
 import com.pisces312.streamclip.util.TabOrderManager
@@ -26,8 +27,7 @@ class TabOrderActivity : BaseActivity() {
         "audio_compress" to R.string.title_audio_compress,
         "audio_editor" to R.string.title_audio_editor,
         "custom" to R.string.title_custom,
-        "metadata" to R.string.title_metadata,
-        "settings" to R.string.title_menu
+        "metadata" to R.string.title_metadata
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,13 +90,13 @@ class TabOrderActivity : BaseActivity() {
     private fun setupButtons() {
         binding.btnSave.setOnClickListener {
             TabOrderManager.saveOrder(this, adapter.getCurrentOrder())
-            Toast.makeText(this, R.string.tab_order_saved, Toast.LENGTH_SHORT).show()
+            LcToast.show(this, getString(R.string.tab_order_saved))
             finish()
         }
 
         binding.btnReset.setOnClickListener {
             TabOrderManager.resetOrder(this)
-            Toast.makeText(this, R.string.tab_order_reset, Toast.LENGTH_SHORT).show()
+            LcToast.show(this, getString(R.string.tab_order_reset))
             recreate()
         }
     }

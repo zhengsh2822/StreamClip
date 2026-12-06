@@ -1,5 +1,8 @@
 package com.pisces312.streamclip
 
+import com.pisces312.streamclip.ui.LcAlert
+import com.pisces312.streamclip.ui.LcToast
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -97,7 +100,7 @@ class LogActivity : BaseActivity() {
         val logs = binding.logTextView.text.toString()
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("StreamClip Logs", logs))
-        Toast.makeText(this, R.string.logs_copied, Toast.LENGTH_SHORT).show()
+        LcToast.show(this, getString(R.string.logs_copied))
     }
 
     private fun shareLogs() {
@@ -111,15 +114,18 @@ class LogActivity : BaseActivity() {
     }
 
     private fun clearLogs() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.clear_logs_title)
-            .setMessage(R.string.clear_logs_confirm)
-            .setPositiveButton(R.string.yes) { _, _ ->
+        LcAlert.show(
+            context = this,
+            title = getString(R.string.clear_logs_title),
+            message = getString(R.string.clear_logs_confirm),
+            positive = getString(R.string.yes),
+            negative = getString(R.string.no),
+            onPositive = {
                 LogCollector.clearLogs(this)
                 binding.logTextView.text = ""
-                Toast.makeText(this, R.string.logs_cleared, Toast.LENGTH_SHORT).show()
+                LcToast.show(this, getString(R.string.logs_cleared))
             }
-            .setNegativeButton(R.string.no, null)
+        )
             .show()
     }
 }

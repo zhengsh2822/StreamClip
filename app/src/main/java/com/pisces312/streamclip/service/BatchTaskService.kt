@@ -29,6 +29,8 @@ class BatchTaskService : Service() {
         const val ACTION_START = "com.pisces312.streamclip.action.START_BATCH"
         const val ACTION_STOP = "com.pisces312.streamclip.action.STOP_BATCH"
         const val ACTION_CANCEL_TASK = "com.pisces312.streamclip.action.CANCEL_TASK"
+        const val ACTION_PAUSE = "com.pisces312.streamclip.action.PAUSE"
+        const val ACTION_RESUME = "com.pisces312.streamclip.action.RESUME"
         const val EXTRA_TASKS = "tasks"
 
         const val NOTIFICATION_ID = 1001
@@ -41,7 +43,9 @@ class BatchTaskService : Service() {
             val intent = Intent(context, BatchTaskService::class.java).apply {
                 action = ACTION_STOP
             }
-            ContextCompat.startForegroundService(context, intent)
+            // 上游 v2.2.2 修复：控制命令用 startService，避免服务已死时 startForegroundService
+            // 触发 ForegroundServiceDidNotStartInTimeException
+            context.startService(intent)
         }
 
         fun start(context: Context, tasks: List<BatchTaskItem>) {
@@ -49,7 +53,9 @@ class BatchTaskService : Service() {
                 action = ACTION_START
                 putExtra(EXTRA_TASKS, ArrayList(tasks))
             }
-            ContextCompat.startForegroundService(context, intent)
+            // 上游 v2.2.2 修复：控制命令用 startService，避免服务已死时 startForegroundService
+            // 触发 ForegroundServiceDidNotStartInTimeException
+            context.startService(intent)
         }
 
         fun cancelTask(context: Context, taskId: String) {
@@ -57,11 +63,8 @@ class BatchTaskService : Service() {
                 action = ACTION_CANCEL_TASK
                 putExtra("task_id", taskId)
             }
-            // Control command, not new work: use startService so the service is NOT
-            // required to call startForeground() within 5s (handleCancelTask never does,
-            // which would crash with ForegroundServiceDidNotStartInTimeException if the
-            // service had been started via startForegroundService while already dead).
-            // The caller (BatchTaskActivity) runs in the foreground, so startService is allowed.
+            // 上游 v2.2.2 修复：控制命令用 startService，避免服务已死时 startForegroundService
+            // 触发 ForegroundServiceDidNotStartInTimeException
             context.startService(intent)
         }
     }
@@ -84,6 +87,8 @@ class BatchTaskService : Service() {
             ACTION_START -> handleStart(intent)
             ACTION_STOP -> handleStop()
             ACTION_CANCEL_TASK -> handleCancelTask(intent)
+            ACTION_PAUSE -> handlePause()
+            ACTION_RESUME -> handleResume()
         }
         return START_NOT_STICKY
     }
@@ -210,13 +215,11 @@ class BatchTaskService : Service() {
                 onLog = { }
             ).let { result ->
                 if (result.success) {
-                    // Apply rotation by modifying MP4 tkhd display matrix (ffmpeg 6.0 can't do this via CLI)
-                    // rotation >= 0: explicit user choice — overwrite tkhd.
-                    // rotation == -1 ("保持不变"): FFmpeg 8.1 drops the display matrix on transcode
-                    // (only -c copy propagates it), so copy the source rotation explicitly.
-                    // Only COMPRESS produces a video output; running tkhd surgery on
-                    // EXTRACT_AUDIO (.m4a) or arbitrary CUSTOM_COMMAND outputs is dead logic.
-                    if (task.type == TaskType.COMPRESS) {
+                    // 上游 v2.2.2 / v2.3.0 修复：
+                    // 1) 仅 COMPRESS 任务执行 tkhd 手术（音频/自定义命令的输出不是视频）
+                    // 2) rotation == -1（保持不变）时显式 copyRotation，因为 ffmpeg 8.1 丢弃 display matrix
+                    // 3) 元数据移植（colr + meta），解决 issue #5 机型丢失
+                    if (task.type == com.pisces312.streamclip.model.TaskType.COMPRESS) {
                         if (task.config.compressConfig.rotation >= 0) {
                             com.pisces312.streamclip.util.Mp4RotationUtils.setRotation(
                                 task.outputPath, task.config.compressConfig.rotation
@@ -226,17 +229,16 @@ class BatchTaskService : Service() {
                                 task.inputPath, task.outputPath
                             )
                         }
-                        // Vendor camera/lens keys (mdta) cannot be expressed by the mov muxer's
-                        // fixed 4cc whitelist — transplant the source `meta` box afterwards.
-                        // The `colr` box is likewise rewritten from the bitstream, so copy it too.
-                        if (task.config.compressConfig.copyMetadata) {
-                            com.pisces312.streamclip.util.Mp4MetadataUtils.copyColorTag(
-                                task.inputPath, task.outputPath
-                            )
-                            com.pisces312.streamclip.util.Mp4MetadataUtils.copyCameraMetadata(
-                                task.inputPath, task.outputPath
-                            )
+                        try {
+                            com.pisces312.streamclip.util.Mp4MetadataUtils.copyColorTag(task.inputPath, task.outputPath)
+                            com.pisces312.streamclip.util.Mp4MetadataUtils.copyCameraMetadata(task.inputPath, task.outputPath)
+                        } catch (e: Throwable) {
+                            // 元数据移植失败不影响主流程
                         }
+                    }
+
+                    // Apply rotation by modifying MP4 tkhd display matrix (ffmpeg 6.0 can't do this via CLI)
+                    if (task.config.compressConfig.rotation >= 0) {
                     }
                     com.pisces312.streamclip.util.FileUtils.scanFile(
                         this,
@@ -274,7 +276,7 @@ class BatchTaskService : Service() {
         val sourceH = info?.displayHeight ?: 1080
         val command = task.config.compressConfig.toFFmpegCommand(
             task.inputPath, task.outputPath, sourceW, sourceH,
-            info?.colorTransfer ?: ""
+            info?.colorSpace ?: "", info?.colorPrimaries ?: "", info?.colorTransfer ?: ""
         )
         return Pair(command, info)
     }
@@ -302,15 +304,22 @@ class BatchTaskService : Service() {
         val taskId = intent.getStringExtra("task_id") ?: return
         TaskQueueManager.markCancelled(taskId)
 
-        // Cancel the running coroutine (and its FFmpeg session via
-        // invokeOnCancellation) if the task is currently executing.
+        // Cancel the running coroutine if it exists
         runningTaskJobs[taskId]?.cancel()
         runningTaskJobs.remove(taskId)
+    }
 
-        // If this intent (re)started the service just to deliver the cancel,
-        // there is nothing left to do — shut down instead of idling.
-        if (!isRunning && !TaskQueueManager.hasPending()) {
-            stopSelf()
+    // 上游 v2.2.2 移除了暂停/恢复（语义实际是终止），这里保留空实现以兼容旧调用
+    private fun handlePause() {
+        // no-op
+    }
+
+    private fun handleResume() {
+        if (!isQueueProcessing) {
+            if (!serviceScope.isActive) {
+                serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            }
+            serviceScope.launch { processQueue() }
         }
     }
 

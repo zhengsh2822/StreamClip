@@ -15,26 +15,28 @@ data class MediaInfo(
     val audio: AudioStreamInfo? = null,
 
     /**
-     * "Type-2" metadata: the mdta `keys`/`ilst` table in `moov/meta`, where vendors keep camera
-     * and lens data (`com.honor.lens.model`, `com.apple.quicktime.model`, ...). Parsed from the
-     * container instead of ffprobe's format tags so every key is listed.
+     * 第二类元数据：`moov/meta` 里的 mdta `keys`/`ilst` 表，厂商把相机/镜头信息
+     * （`com.honor.lens.model`、`com.apple.quicktime.model` …）放在这里。
+     * 直接读容器而不是用 ffprobe 的 format tags，才能保证「全部」都被列出来。
      */
     val mdtaTags: Map<String, String> = emptyMap(),
 
     /**
-     * Absolute input stream index of the embedded cover (`disposition.attached_pic == 1`, the
-     * stream mov/mkv demuxers synthesise from the `covr` atom / attached picture). -1 = none.
+     * 内嵌封面所在输入流序号（`disposition.attached_pic == 1`，mov/mkv 解复用器从
+     * `covr` atom / attached picture 合成的那条流）。-1 表示没有封面。
      *
-     * This is the thumbnail image apps like CapCut bake into the file; file managers that honour
-     * it show the cover instead of a generated frame. Removal works by excluding this stream
-     * on a `-c copy` remux.
+     * 这是剪映等 App 烘进文件的封面图；优先读封面的文件管理器会拿它当图标，
+     * 而不是从视频帧自动抽取。移除方式是 `-c copy` 重封装时排除这条流。
      */
     val coverStreamIndex: Int = -1,
 
-    /** Codec of the cover stream ("mjpeg", "png", ...); empty when there is no cover. */
+    /** 封面流的编码（"mjpeg"、"png" 等）；没有封面时为空。 */
     val coverCodec: String = ""
 ) {
+    /** 是否存在内嵌封面。 */
     val hasEmbeddedCover: Boolean get() = coverStreamIndex >= 0
+
+
     /** Duration in seconds, -1.0 if unknown */
     val durationSec: Double get() = if (durationMs >= 0) durationMs / 1000.0 else -1.0
 
@@ -56,11 +58,11 @@ data class MediaInfo(
         .ifEmpty { formatTags.optString("location-eng", "") }
 
     // Orientation & aspect ratio (considering rotation)
-    // rotation comes from ffprobe side_data and can be negative
-    // (e.g. -90 for Android portrait videos); normalize before comparing.
+    // ffprobe 的 rotation 可能为负（Android 竖拍常见 -90），
+    // Kotlin 里 `-90 % 180 == -90`，必须先归一化，否则显示宽高会被算反（把竖屏当横屏）。
     val normalizedRotation: Int get() = ((rotation % 360) + 360) % 360
-    val displayWidth: Int get() = if (normalizedRotation == 90 || normalizedRotation == 270) height else width
-    val displayHeight: Int get() = if (normalizedRotation == 90 || normalizedRotation == 270) width else height
+    val displayWidth: Int get() = if (normalizedRotation % 180 == 90) height else width
+    val displayHeight: Int get() = if (normalizedRotation % 180 == 90) width else height
     val isLandscape: Boolean get() = displayWidth >= displayHeight
     val isPortrait: Boolean get() = displayHeight > displayWidth
     val pixelCount: Int get() = displayWidth * displayHeight

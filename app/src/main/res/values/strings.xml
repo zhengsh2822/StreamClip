@@ -1,6 +1,70 @@
 <resources>
+    <!-- ========== 2026 设计系统新增 ========== -->
+    <string name="app_badge">轻剪辑</string>
+    <string name="dock_engine_ready">本地引擎就绪</string>
+    <string name="dock_module_index">模块 %1$d / %2$d</string>
+
+    <!-- 无损截取 -->
+    <string name="trim_no_video">未加载视频</string>
+    <string name="trim_empty_hint">点击右上角载入示例视频</string>
+    <string name="trim_change_video">更换视频</string>
+    <string name="trim_range_title">截取区间</string>
+    <string name="trim_duration">截取时长 %1$s</string>
+    <string name="trim_duration_zero">截取时长 0s</string>
+    <string name="trim_execute">开始无损截取</string>
+
+    <!-- 无损合并 -->
+    <string name="merge_drop_title">添加需要合并的视频</string>
+    <string name="merge_drop_hint">支持 MP4 · MOV · MKV · 自动对齐音画轨道</string>
+    <string name="merge_add_clip">+ 添加视频</string>
+    <string name="merge_queue_title">待合并队列</string>
+    <string name="merge_queue_count">待合并队列 (%1$d)</string>
+    <string name="merge_queue_empty">已选择 0 个视频，点击上方添加片段</string>
+    <string name="merge_estimated">预计 %1$s</string>
+    <string name="merge_execute">无损合并 (%1$d 个片段)</string>
+
+    <!-- 提取音频 -->
+    <string name="extract_pick_title">选择要提取音频的视频</string>
+    <string name="extract_pick_hint">直接分离原始音轨，不进行二次转码损耗</string>
+    <string name="extract_reselect">重新选择视频</string>
+    <string name="extract_track_title">音频轨识别</string>
+    <string name="extract_format_title">导出音频格式</string>
+    <string name="extract_format_hint">原音轨直出推荐 AAC</string>
+    <string name="extract_execute">执行提取 (%1$s)</string>
+    <string name="badge_lossless">无损直出</string>
+    <string name="badge_dev">开发测试</string>
+
+    <!-- 设置 -->
+    <string name="settings_group_output">输出与处理习惯</string>
+    <string name="settings_group_system">功能与系统</string>
+
+    <!-- 视频压缩 -->
+    <string name="compress_not_selected">未选择</string>
+    <string name="compress_selected_one">已选 1 个</string>
+    <string name="compress_selected_n">已选 %1$d 个</string>
+    <string name="compress_single_hint">单文件模式</string>
+    <string name="compress_batch_hint">队列自动顺次压缩</string>
+    <string name="compress_batch_idle">单文件</string>
+    <string name="compress_batch_on">批量模式</string>
+    <string name="compress_hw">硬编码 · 极速省电</string>
+    <string name="compress_sw">软编码 · 极致画质</string>
+    <string name="cfg_crf">CRF 质量</string>
+    <string name="compress_pick_title">选择%1$s</string>
+    <string name="subtitle_settings">偏好、输出路径与缓存管理</string>
+    <string name="subtitle_trim">毫秒级关键帧裁剪 · 零画质损失</string>
+    <string name="subtitle_trim2">毫秒级关键帧裁剪 · 零画质损失</string>
+    <string name="subtitle_merge">多片段极速拼接 · 保持原编码</string>
+    <string name="subtitle_extract">一键分离音轨 · 多格式无损导出</string>
+    <string name="subtitle_compress">高画质智能瘦身 · 支持批量处理</string>
+    <string name="subtitle_native_compress">MediaCodec 原生方案 · 开发测试</string>
+    <string name="subtitle_audio_compress">音频码率优化 · 体积瘦身</string>
+    <string name="subtitle_audio_editor">波形可视化 · 区间裁剪与淡入淡出</string>
+    <string name="subtitle_custom">自定义 FFmpeg 参数 · 高级用户</string>
+    <string name="subtitle_metadata">查看与编辑容器元数据</string>
+
     <string name="app_name">轻剪辑</string>
     <string name="app_name_with_version">轻剪辑 v%1$s</string>
+    <string name="app_version">v2.1.1</string>
     <string name="menu">菜单</string>
     <string name="title_trim">无损截取</string>
     <string name="title_trim2">无损截取2</string>
@@ -50,12 +114,10 @@
     <string name="about_changelog">更新日志</string>
     <string name="about_close">关闭</string>
     <string name="about_licenses">开源许可</string>
-    <string name="about_license_summary">以下为打包进本应用的全部开源组件及版本。因集成 x264/x265，本应用整体以 GPL-3.0 分发。</string>
+    <string name="about_license_summary">本应用使用 FFmpeg 及相关开源库，受 LGPL-3.0 许可</string>
     <string name="about_license_not_found">许可证文件未找到</string>
     <string name="title_donate">捐赠</string>
     <string name="donate_desc">如果轻剪辑帮到了你，欢迎打赏支持继续开发</string>
-    <string name="donate_afdian_title">爱发电（推荐）</string>
-    <string name="donate_afdian_desc">在爱发电支持本项目，可查看开发动态与更新计划</string>
     <string name="donate_qrcode_desc">支付宝/微信扫码</string>
     <string name="guide_title">编码设置推荐</string>
     <string name="guide_h264_title">H.264（兼容性最好）</string>
@@ -114,6 +176,9 @@
     <string name="use_source_dir_hint">使用原视频目录，请自行前往查看</string>
     <string name="output_dir_not_set">未设置输出目录</string>
     <string name="cannot_open_dir">无法打开目录: %s</string>
+    <string name="location_missing">目录不存在或已被移动</string>
+    <string name="location_private_dir">该目录受系统保护，无法在文件管理器中打开，路径已复制</string>
+    <string name="location_failed">无法打开所在位置，路径已复制</string>
 
     <!-- Permission Dialog -->
     <string name="permission_required">需要文件访问权限</string>
@@ -161,6 +226,7 @@
     <string name="batch_notification_channel_name">批处理任务</string>
     <string name="batch_notification_channel_desc">显示批量视频处理进度</string>
     <string name="no_batch_tasks">暂无任务</string>
+    <string name="pause">暂停</string>
     <string name="start">开始</string>
     <string name="task_status_pending">排队中</string>
     <string name="task_status_running">处理中 %d%%</string>
@@ -169,17 +235,6 @@
     <string name="task_status_failed">失败%s</string>
     <string name="task_status_cancelled">已取消</string>
     <string name="cannot_open_file">无法打开文件</string>
-    <string name="open_video">打开视频</string>
-    <string name="open_location">所在位置</string>
-    <string name="copy_path">复制路径</string>
-    <string name="share_video">分享</string>
-    <string name="path_copied">路径已复制</string>
-    <string name="file_not_found">文件不存在，可能已被移动或删除</string>
-    <string name="location_missing">目录不存在或已被移动</string>
-    <string name="location_private_dir">该目录位于应用私有空间，文件管理器无法打开；路径已复制到剪贴板</string>
-    <string name="location_failed">未找到可用的文件管理器；路径已复制到剪贴板</string>
-    <string name="result_success_trim">✅ 截取成功</string>
-    <string name="result_success_merge">✅ 合并成功</string>
     <string name="batch_select_video">选择视频</string>
     <string name="batch_select_multiple">批量选择</string>
     <string name="batch_no_files_selected">未选择文件</string>
@@ -222,14 +277,19 @@
     <string name="metadata_no_changes">没有修改</string>
     <string name="metadata_save_success">已保存: %s</string>
     <string name="metadata_save_failed">保存失败: %s</string>
+
+    <!-- 内嵌封面 -->
     <string name="metadata_cover_section">内嵌封面</string>
-    <string name="metadata_cover_present">此视频含内嵌封面（%s），部分文件管理器会优先显示它</string>
-    <string name="metadata_cover_absent">无内嵌封面。文件管理器图标由系统从视频帧自动生成，无法通过修改文件去除</string>
-    <string name="metadata_remove_cover">移除封面并另存</string>
-    <string name="metadata_remove_cover_success">封面已移除，另存为: %s</string>
+    <string name="metadata_cover_present">已检测到内嵌封面（%s）</string>
+    <string name="metadata_cover_absent">未检测到内嵌封面</string>
+    <string name="metadata_remove_cover">移除封面</string>
+    <string name="metadata_refresh_thumbnail">刷新缩略图</string>
+    <string name="metadata_remove_cover_success">已移除封面: %s</string>
     <string name="metadata_remove_cover_failed">移除封面失败: %s</string>
-    <string name="metadata_refresh_thumbnail">刷新系统缩略图</string>
-    <string name="metadata_refresh_thumbnail_done">已请求系统重新扫描，稍后图标将更新</string>
+    <string name="metadata_refresh_thumbnail_done">已请求刷新系统缩略图</string>
+
+    <!-- 完成弹窗 -->
+    <string name="result_dialog_title">处理完成</string>
 
     <!-- Video Info Cards -->
     <string name="original_video_info">输入视频信息</string>
@@ -249,7 +309,6 @@
     <string name="info_creation_time">拍摄日期</string>
     <string name="info_file_creation_time">创建日期</string>
     <string name="info_location">地理位置</string>
-    <string name="info_mdta">第二类元数据</string>
     <string name="info_path">路径</string>
     <string name="info_format_error">无法识别文件格式</string>
     <string name="info_no_help">暂无说明</string>
@@ -386,46 +445,87 @@
     <string name="ae_load_mode_d">D: FFmpeg 波形</string>
     <string name="ae_load_mode_a">A: 流式解码（未实现）</string>
     <string name="ae_load_mode_label">解码模式</string>
+    <string name="theme_toggle">切换深浅色</string>
+    <string name="open_video">打开视频</string>
+    <string name="open_location">所在位置</string>
+    <string name="copy_path">复制路径</string>
+    <string name="share">分享</string>
+    <string name="status_direct_read">✅ 直读: %s</string>
+    <string name="status_cache">⚠️ 缓存: %s (已复制)</string>
+    <string name="status_output">📁 输出: %s</string>
+    <string name="no_video_encoder">未找到可用的视频编码器</string>
+    <string name="select_encoder">请选择编码器</string>
+    <string name="decoding_wait">后台解码中，请稍候...</string>
+    <string name="waveform_loaded">波形已加载，后台解码中...</string>
 
-    <!-- 原硬编码文案 -->
-    <string name="compress_tab_hw">硬编码</string>
-    <string name="compress_tab_sw">软编码</string>
-    <string name="cfg_crf">CRF 质量</string>
-    <string name="encoder_h264_hw">H.264 硬件</string>
-    <string name="encoder_h265_hw">H.265 硬件</string>
-    <string name="encoder_h264_sw">H.264 软件</string>
-    <string name="encoder_h265_sw">H.265 软件</string>
-    <string name="cfg_none">无</string>
-    <string name="cfg_rotation_keep">保持不变</string>
-    <string name="cfg_scale">缩小 %1$s×</string>
-    <string name="info_rotation">旋转</string>
-    <string name="approx_percent">(约 %1$d%%)</string>
-    <string name="status_direct_read">✅ 直读: %1$s</string>
-    <string name="status_cached">⚠️ 缓存: %1$s (已复制)</string>
-    <string name="status_output">📁 输出: %1$s</string>
-    <string name="status_audio_detail">🎵 音频: %1$s | %2$dHz | %3$s</string>
+    <!-- ===== 一级模块（底部导航 / 顶栏标题）===== -->
+    <string name="module_video_title">视频</string>
+    <string name="module_video_subtitle">关键帧裁剪 · 极速合并 · 智能压缩</string>
+    <string name="module_audio_title">音频</string>
+    <string name="module_audio_subtitle">音轨分离 · 码率优化 · 波形编辑</string>
+    <string name="module_command_title">命令</string>
+    <string name="module_command_subtitle">自定义 FFmpeg 参数 · 高级用户</string>
+    <string name="module_metadata_title">元数据</string>
+    <string name="module_metadata_subtitle">查看与编辑容器元信息</string>
+    <string name="audio_bitrate_approx">%1$d (≈%2$d kbps)</string>
+    <string name="ae_load_mode_hint">快速解码适合大文件，精确解码适合短音频</string>
+    <string name="audio_editor_subtitle">裁剪、导出、格式转换</string>
+    <string name="ae_select_audio">选择音频文件</string>
+    <string name="ae_record">录音</string>
+    <string name="command_type">命令类型</string>
+    <string name="execute_command">执行命令</string>
     <string name="ffmpeg_command_title">FFmpeg 命令</string>
     <string name="task_monitor">任务监控</string>
     <string name="realtime_logs">实时日志</string>
     <string name="progress_time_placeholder">已用: 00:00 | 预估: --:--</string>
     <string name="progress_output_placeholder">输出: 0 MB</string>
-    <string name="audio_editor_subtitle">裁剪、导出、格式转换</string>
-    <string name="ae_select_audio">选择音频文件</string>
-    <string name="ae_record">录音</string>
-    <string name="ae_waveform_ready">波形已加载，后台解码中...</string>
-    <string name="ae_decoding_wait">后台解码中，请稍候...</string>
-    <string name="command_type">命令类型:</string>
-    <string name="execute_command">执行命令</string>
-    <string name="merge_add_video">添加视频</string>
-    <string name="merge_selected_none">已选择 0 个视频</string>
-    <string name="drag_to_reorder">拖动排序</string>
-    <string name="native_no_encoder">未找到可用的视频编码器</string>
-    <string name="native_bitrate_auto">自动</string>
-    <string name="select_encoder">请选择编码器</string>
-    <string name="encoder_type_hw">硬件</string>
-    <string name="encoder_type_sw">软件</string>
+    <string name="ffmpeg_params">FFmpeg 参数</string>
+    <string name="trim_start_placeholder">开始: 00:00</string>
+    <string name="trim_end_placeholder">结束: 00:00</string>
+    <string name="scale_option_approx">%1$s (约 %2$d%%)</string>
+    <string name="info_rotation_value">旋转: %1$d°</string>
+    <string name="scale_shrink">缩小 %1$sx</string>
+    <string name="bitrate_auto">自动</string>
     <string name="log_section_crash">=== 崩溃日志 ===</string>
     <string name="log_section_app">=== 应用日志 ===</string>
     <string name="share_logs_subject">StreamClip 日志</string>
-    <string name="gpl_compliance">GPL 合规声明</string>
+    <string name="donate_support_hint">如果这个软件对你有帮助，欢迎支持维护：</string>
+    <string name="about_changelog_fallback">v1.3.0 - 初始版本\nv1.3.1 - 修复GPS元数据，添加自定义命令\nv1.3.2 - 添加音频压缩，标签排序\nv1.4.0 - 添加二进制FFmpeg支持</string>
+
+    <!-- 参数选项标签（压缩 / 音频） -->
+    <string name="br_500k">500 Kbps</string>
+    <string name="br_1m">1 Mbps</string>
+    <string name="br_2m">2 Mbps</string>
+    <string name="br_4m">4 Mbps</string>
+    <string name="br_8m">8 Mbps</string>
+    <string name="br_12m">12 Mbps</string>
+    <string name="fmt_aac">AAC</string>
+    <string name="fmt_mp3">MP3</string>
+    <string name="fmt_flac">FLAC</string>
+    <string name="abr_64">64 kbps</string>
+    <string name="abr_96">96 kbps</string>
+    <string name="abr_128">128 kbps</string>
+    <string name="abr_192">192 kbps</string>
+    <string name="abr_256">256 kbps</string>
+    <string name="abr_320">320 kbps</string>
+    <string name="asr_22050">22050 Hz</string>
+    <string name="asr_44100">44100 Hz</string>
+    <string name="asr_48000">48000 Hz</string>
+    <string name="fr_24">24 fps</string>
+    <string name="fr_25">25 fps</string>
+    <string name="fr_30">30 fps</string>
+    <string name="fr_60">60 fps</string>
+    <string name="rot_0">0°</string>
+    <string name="rot_90">90°</string>
+    <string name="rot_180">180°</string>
+    <string name="rot_270">270°</string>
+    <string name="encoder_h264_hw">H.264 硬件</string>
+    <string name="encoder_h265_hw">H.265 硬件</string>
+    <string name="encoder_h264_sw">H.264 软件</string>
+    <string name="encoder_h265_sw">H.265 软件</string>
+    <string name="scale_1_5">缩小 1.5×</string>
+    <string name="scale_2_25">缩小 2.25×</string>
+    <string name="scale_3_0">缩小 3.0×</string>
+    <string name="opt_none">无</string>
+    <string name="rot_keep">保持不变</string>
 </resources>

@@ -1,6 +1,8 @@
 package com.pisces312.streamclip.fragment
 
 import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.LcAlert
+import com.pisces312.streamclip.ui.LcToast
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -13,6 +15,7 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
@@ -23,6 +26,7 @@ import com.pisces312.streamclip.databinding.FragmentTrimSimpleBinding
 import com.pisces312.streamclip.service.FFmpegService
 import com.pisces312.streamclip.util.FileUtils
 import com.pisces312.streamclip.util.ResultDialogHelper
+import com.pisces312.streamclip.util.SessionStore
 import com.pisces312.streamclip.util.SettingsManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -46,13 +50,26 @@ class TrimSimpleFragment : Fragment() {
     private var startSec: Int = 0
     private var endSec: Int = 0
 
+    /** 操作记忆：冷启动恢复的区间，等播放器就绪拿到真实时长后再应用。 */
+    private var pendingRange: Pair<Int, Int>? = null
+
+    private companion object {
+        const val PAGE = "trim"
+        const val KEY_URI = "uri"
+        const val KEY_START = "start"
+        const val KEY_END = "end"
+    }
+
     private val pickVideo = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             result.data?.data?.let { uri ->
                 selectedVideoUri = uri
                 SettingsManager.setLastVideoDir(requireContext(), uri)
+                // 升级为持久授权，否则下次启动读不到这个 URI
+                SessionStore.takeUriPermission(requireContext(), uri)
                 loadVideo(uri)
                 updateInputStatus(uri)
+                persistState()
             }
         }
     }
@@ -120,7 +137,41 @@ class TrimSimpleFragment : Fragment() {
             view.post {
                 handleExternalVideo(uri)
             }
+        } ?: restoreState()
+    }
+
+    // ===================== 操作记忆 =====================
+
+    /** 冷启动恢复上次选择：媒体可读才恢复，否则清掉草稿回到初始态。 */
+    private fun restoreState() {
+        val ctx = context ?: return
+        val saved = SessionStore.string(ctx, PAGE, KEY_URI) ?: return
+        val uri = Uri.parse(saved)
+        if (!SessionStore.isUriReadable(ctx, uri)) {
+            // 授权失效 / 文件被删：清掉，避免每次启动都尝试一个坏 URI
+            SessionStore.clearPage(ctx, PAGE)
+            return
         }
+        pendingRange = SessionStore.int(ctx, PAGE, KEY_START, -1)
+            .takeIf { it >= 0 }
+            ?.let { s -> s to SessionStore.int(ctx, PAGE, KEY_END, s) }
+        selectedVideoUri = uri
+        loadVideo(uri)
+        updateInputStatus(uri)
+    }
+
+    /** 落盘当前页状态（退出/切后台时调用）。 */
+    private fun persistState() {
+        val ctx = context ?: return
+        val uri = selectedVideoUri ?: return
+        SessionStore.putString(ctx, PAGE, KEY_URI, uri.toString())
+        SessionStore.putInt(ctx, PAGE, KEY_START, startSec)
+        SessionStore.putInt(ctx, PAGE, KEY_END, endSec)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        persistState()
     }
 
     /**
@@ -129,8 +180,10 @@ class TrimSimpleFragment : Fragment() {
     fun handleExternalVideo(uri: Uri) {
         selectedVideoUri = uri
         SettingsManager.setLastVideoDir(requireContext(), uri)
+        SessionStore.takeUriPermission(requireContext(), uri)
         loadVideo(uri)
         updateInputStatus(uri)
+        persistState()
     }
 
     private fun togglePlayPause() {
@@ -157,15 +210,16 @@ class TrimSimpleFragment : Fragment() {
             setSelection(currentText.length)
         }
 
-        // 实时验证输入格式
-        val dialog = AlertDialog.Builder(requireContext())
-            .setTitle(if (isStart) R.string.start_time else R.string.end_time)
-            .setView(input)
-            .setPositiveButton(R.string.ok, null)
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        // 输入框校验：确认按钮先校验，合法才关闭（dismissOnPositive=false）
+        val sheet = LcAlert.showCustom(
+            context = requireContext(),
+            content = input,
+            positive = getString(R.string.ok),
+            negative = getString(R.string.cancel),
+            cancelable = true,
+            dismissOnPositive = false
+        )
+        sheet.setOnPositiveClick {
             val text = input.text.toString()
             val sec = parseTimeInput(text)
             if (sec != null && sec >= 0 && sec <= videoDurationMs / 1000) {
@@ -177,9 +231,10 @@ class TrimSimpleFragment : Fragment() {
                 updateTimeButtons()
                 binding.trimSeekBar.setRange(startSec, endSec)
                 player?.seekTo(startSec * 1000L)
-                dialog.dismiss()
+                true
             } else {
                 input.error = getString(R.string.trim_format_error)
+                false
             }
         }
     }
@@ -200,30 +255,46 @@ class TrimSimpleFragment : Fragment() {
     private fun updateTimeButtons() {
         binding.btnStartTime.text = formatTime(startSec)
         binding.btnEndTime.text = formatTime(endSec)
+        // 实时计算并展示绿色「截取时长」徽章
+        val dur = (endSec - startSec).coerceAtLeast(0)
+        binding.tvTrimDuration.text = getString(R.string.trim_duration, formatTime(dur))
     }
 
     private fun updateInputStatus(uri: Uri) {
         val pathResult = FileUtils.getPathResultFromUri(requireContext(), uri)
         if (pathResult != null) {
-            binding.tvStatus.visibility = View.GONE
+            binding.tvStatus.visibility = View.VISIBLE
             if (pathResult.isDirectRead) {
-                binding.tvFileName.text = getString(R.string.status_direct_read, pathResult.path)
-                binding.tvFileName.setTextColor(0xFF4CAF50.toInt())
+                binding.tvStatus.text = getString(R.string.status_direct_read, pathResult.path)
+                binding.tvStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.lc_mint))
             } else {
-                binding.tvFileName.text = getString(R.string.status_cached, java.io.File(pathResult.path).name)
-                binding.tvFileName.setTextColor(0xFFFF9800.toInt())
+                binding.tvStatus.text = getString(R.string.status_cache, java.io.File(pathResult.path).name)
+                binding.tvStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.lc_amber))
             }
             sourceFileTimes = FileUtils.readFileTimes(pathResult.path)
         }
     }
 
     private fun updateOutputStatus(outputFile: java.io.File) {
-        binding.tvFileName.text = getString(R.string.status_output, outputFile.absolutePath)
-        binding.tvFileName.setTextColor(0xFF2196F3.toInt())
+        binding.tvStatus.visibility = View.VISIBLE
+        binding.tvStatus.text = getString(R.string.status_output, outputFile.absolutePath)
+        binding.tvStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.lc_blue))
     }
 
     private fun loadVideo(uri: Uri) {
         player?.release()
+
+        // 换视频必须先清空上一个视频的状态：
+        // onPlaybackStateChanged 用 `videoDurationMs == 0L` 做"首次就绪"判据，
+        // 若不清零，换视频后新时长永远写不进进度条，界面会一直显示上一个视频的轨道与范围。
+        videoDurationMs = 0
+        startSec = 0
+        endSec = 0
+        binding.trimSeekBar.durationSec = 0
+        binding.trimSeekBar.setRange(0, 0)
+        binding.tvDuration.visibility = View.GONE
+        updateTimeButtons()
+
         player = ExoPlayer.Builder(requireContext()).build().apply {
             setMediaItem(MediaItem.fromUri(uri))
             prepare()
@@ -241,8 +312,18 @@ class TrimSimpleFragment : Fragment() {
 
                         binding.trimSeekBar.durationSec = durationSec
                         binding.trimSeekBar.setRange(0, durationSec)
+                        binding.tvDuration.visibility = View.VISIBLE
                         binding.tvDuration.text = formatDuration(duration)
                         updateTimeButtons()
+
+                        // 操作记忆：恢复上次的截取区间（时长已知后才能安全钳位）
+                        pendingRange?.let { (s, e) ->
+                            pendingRange = null
+                            startSec = s.coerceIn(0, durationSec)
+                            endSec = e.coerceIn(startSec, durationSec)
+                            binding.trimSeekBar.setRange(startSec, endSec)
+                            updateTimeButtons()
+                        }
 
                         // 限制播放范围
                         updateClippingRange()
@@ -269,6 +350,10 @@ class TrimSimpleFragment : Fragment() {
 
         val fileName = getFileName(uri)
         binding.tvFileName.text = fileName
+
+        // 载入后隐藏虚线空状态，显示播放器
+        binding.emptyPreview.visibility = View.GONE
+        binding.playerView.visibility = View.VISIBLE
     }
 
     private fun updateClippingRange() {
@@ -288,12 +373,12 @@ class TrimSimpleFragment : Fragment() {
 
     private fun executeTrim() {
         val uri = selectedVideoUri ?: run {
-            Toast.makeText(requireContext(), getString(R.string.please_select_video), Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), getString(R.string.please_select_video))
             return
         }
 
         if (endSec - startSec < 1) {
-            Toast.makeText(requireContext(), getString(R.string.trim_duration_at_least_1s), Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), getString(R.string.trim_duration_at_least_1s))
             return
         }
 
@@ -306,7 +391,7 @@ class TrimSimpleFragment : Fragment() {
 
             val pathResult = FileUtils.getPathResultFromUri(requireContext(), uri) ?: run {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(requireContext(), getString(R.string.cannot_read_file), Toast.LENGTH_SHORT).show()
+                    LcToast.show(requireContext(), getString(R.string.cannot_read_file))
                     binding.progressBar.visibility = View.GONE
                     binding.btnExecute.isEnabled = true
                     requireActivity().window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -316,7 +401,7 @@ class TrimSimpleFragment : Fragment() {
 
             val inputPath = pathResult.path
             val sourceFile = java.io.File(inputPath)
-            val outputDir = SettingsManager.getOutputDir(requireContext(), sourceFile)
+            val outputDir = SettingsManager.getOutputDir(requireContext(), sourceFile, "Trim")
             val outputName = SettingsManager.getOutputFileName(
                 requireContext(),
                 sourceFile.name,
@@ -344,17 +429,15 @@ class TrimSimpleFragment : Fragment() {
                         FileUtils.applyFileTimes(outputFile.absolutePath, creation, modified)
                     }
                     updateOutputStatus(outputFile)
-                    if (isAdded) {
-                        ResultDialogHelper.show(
-                            requireContext(),
-                            getString(R.string.result_success_trim),
-                            outputFile
-                        )
-                    }
+                    ResultDialogHelper.show(
+                        requireContext(),
+                        getString(R.string.result_dialog_title),
+                        outputFile
+                    )
                 } else {
                     val errorMsg = result.error ?: getString(R.string.trim_unknown_error)
                     android.util.Log.e("TrimSimpleFragment", "Trim failed: $errorMsg")
-                    Toast.makeText(requireContext(), getString(R.string.failed, errorMsg), Toast.LENGTH_LONG).show()
+                    LcToast.show(requireContext(), getString(R.string.failed, errorMsg))
                 }
             }
         }

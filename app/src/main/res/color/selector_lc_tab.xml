@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 胶囊导航文字/图标颜色：选中晴空蓝，未选中雾岩灰 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/lc_blue" android:state_selected="true" />
+    <item android:color="@color/lc_ink_secondary" />
+</selector>

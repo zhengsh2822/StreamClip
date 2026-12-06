@@ -4,129 +4,252 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
-    android:background="@color/gray_800">
+    android:background="@color/lc_canvas"
+    android:clipToPadding="false"
+    android:paddingBottom="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="4dp">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnSelectVideo"
+        <!-- ============ 预览画布：独立纯白 Bento 卡片 ============
+             原版痛点：纯黑视频预览区与背景融为一体。
+             2026：预览放入独立白卡，右上角提供「更换视频」快捷入口。 -->
+        <com.pisces312.streamclip.ui.widget.LcCard
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/select_video"
-            app:cornerRadius="8dp" />
+            android:padding="12dp">
 
-        <TextView
-            android:id="@+id/tvFileName"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textColor="@color/white"
-            android:textSize="14sp"
-            android:ellipsize="middle"
-            android:singleLine="true" />
-
-        <TextView
-            android:id="@+id/tvDuration"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="@color/teal_200"
-            android:textSize="12sp" />
-
-        <!-- 视频预览区：点击播放/暂停 -->
-        <FrameLayout
-            android:id="@+id/videoContainer"
-            android:layout_width="match_parent"
-            android:layout_height="200dp"
-            android:layout_marginTop="16dp"
-            android:background="@color/black">
-
-            <androidx.media3.ui.PlayerView
-                android:id="@+id/playerView"
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                app:use_controller="false"
-                app:resize_mode="fit" />
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
-            <!-- 播放/暂停指示器 -->
-            <ImageView
-                android:id="@+id/ivPlayIndicator"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_gravity="center"
-                android:src="@drawable/ic_play"
-                android:visibility="gone"
-                app:tint="@color/white" />
-        </FrameLayout>
+                <!-- 顶部：文件名 + 就绪绿点 | 更换视频 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginBottom="10dp">
 
-        <!-- 自定义进度条 -->
-        <com.pisces312.streamclip.ui.TrimSeekBar
-            android:id="@+id/trimSeekBar"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="4dp" />
+                    <View
+                        android:id="@+id/dotLoaded"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:background="@drawable/bg_lc_dot_mint" />
 
-        <!-- 时间输入区 -->
-        <LinearLayout
+                    <TextView
+                        android:id="@+id/tvFileName"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="6dp"
+                        style="@style/Text.Lc.Section"
+                        android:text="@string/trim_no_video"
+                        android:ellipsize="middle"
+                        android:singleLine="true" />
+
+                    <com.pisces312.streamclip.ui.widget.LcGhostButton
+                        android:id="@+id/btnSelectVideo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/trim_change_video" />
+                </LinearLayout>
+
+                <!-- 视频画布：12dp 内嵌圆角（背景与裁剪由 LcInset 提供，勿在此覆盖 background） -->
+                <com.pisces312.streamclip.ui.widget.LcInset
+                    android:id="@+id/videoContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="200dp">
+
+                    <!-- 播放器：未载入时隐藏，避免出现黑色方块 -->
+                    <androidx.media3.ui.PlayerView
+                        android:id="@+id/playerView"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:visibility="gone"
+                        app:use_controller="false"
+                        app:resize_mode="fit" />
+
+                    <!-- 播放/暂停指示器 -->
+                    <ImageView
+                        android:id="@+id/ivPlayIndicator"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_play"
+                        android:visibility="gone"
+                        app:tint="@color/lc_ink_primary" />
+
+                    <!-- 空状态：虚线导入卡 + 图标 + 引导文案（设计规范：虚线导入空状态） -->
+                    <com.pisces312.streamclip.ui.widget.LcDropZone
+                        android:id="@+id/emptyPreview"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:orientation="vertical"
+                            android:gravity="center_horizontal">
+
+                            <ImageView
+                                android:layout_width="36dp"
+                                android:layout_height="36dp"
+                                android:padding="8dp"
+                                android:src="@drawable/ic_video"
+                                android:contentDescription="@string/trim_no_video"
+                                android:background="@drawable/bg_lc_icon_button"
+                                app:tint="@color/lc_ink_muted" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                style="@style/Text.Lc.BodySecondary"
+                                android:text="@string/trim_empty_hint" />
+                        </LinearLayout>
+                    </com.pisces312.streamclip.ui.widget.LcDropZone>
+                </com.pisces312.streamclip.ui.widget.LcInset>
+
+                <!-- 视频时长（辅助说明） -->
+                <TextView
+                    android:id="@+id/tvDuration"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    style="@style/Text.Lc.BodySecondary"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </com.pisces312.streamclip.ui.widget.LcCard>
+
+        <!-- ============ 截取区间：可视化范围滑块 + 实时时长徽章 ============
+             原版痛点：起止时间胶囊偏暗且缺少截取时长反馈。
+             2026：起止时间并排放置，右上角实时计算并展示绿色「截取时长」徽章。 -->
+        <com.pisces312.streamclip.ui.widget.LcCard
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:layout_marginTop="12dp"
+            android:padding="16dp">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/start_time"
-                android:textColor="@color/white"
-                android:textSize="14sp" />
+                android:orientation="vertical">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnStartTime"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="00:00"
-                android:textColor="@color/white"
-                android:textSize="14sp"
-                app:cornerRadius="4dp"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
 
-            <View
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        style="@style/Text.Lc.Section"
+                        android:text="@string/trim_range_title" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/end_time"
-                android:textColor="@color/white"
-                android:textSize="14sp" />
+                    <com.pisces312.streamclip.ui.widget.LcBadge
+                        android:id="@+id/tvTrimDuration"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/trim_duration_zero"
+                        app:lcTone="mint" />
+                </LinearLayout>
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnEndTime"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="00:00"
-                android:textColor="@color/white"
-                android:textSize="14sp"
-                app:cornerRadius="4dp"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
-        </LinearLayout>
+                <!-- 可视化范围滑块 -->
+                <com.pisces312.streamclip.ui.TrimSeekBar
+                    android:id="@+id/trimSeekBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp" />
 
-        <com.google.android.material.button.MaterialButton
+                <!-- 起止时间双列 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <com.pisces312.streamclip.ui.widget.LcInset
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:padding="12dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                style="@style/Text.Lc.BodySecondary"
+                                android:text="@string/start_time" />
+
+                            <TextView
+                                android:id="@+id/btnStartTime"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:paddingTop="4dp"
+                                android:paddingBottom="4dp"
+                                android:text="00:00"
+                                style="@style/Text.Lc.Value" />
+                        </LinearLayout>
+                    </com.pisces312.streamclip.ui.widget.LcInset>
+
+                    <Space
+                        android:layout_width="10dp"
+                        android:layout_height="1dp" />
+
+                    <com.pisces312.streamclip.ui.widget.LcInset
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:padding="12dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                style="@style/Text.Lc.BodySecondary"
+                                android:text="@string/end_time" />
+
+                            <TextView
+                                android:id="@+id/btnEndTime"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:paddingTop="4dp"
+                                android:paddingBottom="4dp"
+                                android:text="00:00"
+                                style="@style/Text.Lc.Value" />
+                        </LinearLayout>
+                    </com.pisces312.streamclip.ui.widget.LcInset>
+                </LinearLayout>
+            </LinearLayout>
+        </com.pisces312.streamclip.ui.widget.LcCard>
+
+        <!-- ============ 主 CTA ============ -->
+        <com.pisces312.streamclip.ui.widget.LcPrimaryButton
             android:id="@+id/btnExecute"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="@string/execute"
-            app:cornerRadius="8dp" />
+            android:layout_marginTop="16dp"
+            android:text="@string/trim_execute" />
 
         <ProgressBar
             android:id="@+id/progressBar"
@@ -134,18 +257,17 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:layout_marginTop="16dp"
+            android:indeterminateTint="@color/lc_blue"
             android:visibility="gone" />
 
-        <!-- 底部状态栏 -->
+        <!-- 状态反馈 -->
         <TextView
             android:id="@+id/tvStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:padding="8dp"
-            android:background="@color/gray_700"
-            android:textColor="#AAAAAA"
-            android:textSize="11sp"
+            android:layout_marginTop="12dp"
+            android:padding="12dp"
+            style="@style/Text.Lc.BodySecondary"
             android:ellipsize="middle"
             android:singleLine="true"
             android:visibility="gone" />

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  悬浮顶栏的渐变区背景：上实下虚。
+
+  渐变区只覆盖「标题行 + 顶部 tab」，状态栏那一行由 activity_main 的 headerStatusBg
+  单独用纯色铺满（100% 不透明）—— 状态栏图标在任何内容滚过时都必须可读。
+
+  三段色：
+  - start  lc_canvas          标题行顶部，几乎不透明
+  - center lc_canvas_fade_mid 中段约 70%，内容开始隐约透出
+  - end    lc_canvas_fade     底部全透明，内容在这里完全"融"出来
+
+  终点必须用与 lc_canvas **同色**的透明值，不能用 @android:color/transparent：
+  透明黑会让渐变向黑色插值，浅色主题下拖出一条灰边。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerColor="@color/lc_canvas_fade_mid"
+        android:endColor="@color/lc_canvas_fade"
+        android:startColor="@color/lc_canvas"
+        android:type="linear" />
+</shape>

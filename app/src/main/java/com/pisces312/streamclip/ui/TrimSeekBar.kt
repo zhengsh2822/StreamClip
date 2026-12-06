@@ -45,17 +45,25 @@ class TrimSeekBar @JvmOverloads constructor(
     var endSec: Int = 0
         private set
 
-    // 标记宽度（dp转px）
-    private val markerWidth = dpToPx(12f)
-    private val markerHeight = dpToPx(24f)
+    // 圆形拖拽手柄（设计稿：白色圆点 + 柔和阴影）
+    private val thumbRadius = dpToPx(11f)
+    private val thumbShadowRadius = dpToPx(4f)
+    private val thumbShadowDy = dpToPx(1.5f)
     private val trackHeight = dpToPx(4f)
-    private val touchSlop = dpToPx(20f)
+    private val touchSlop = thumbRadius + dpToPx(10f)
 
-    // 颜色（与布局中开始/结束时间标签文字颜色一致）
-    private val trackColor = ContextCompat.getColor(context, R.color.purple_500)
-    private val trackBackgroundColor = ContextCompat.getColor(context, R.color.gray_600)
-    private val markerColor = ContextCompat.getColor(context, R.color.white)
-    private val selectedTrackColor = ContextCompat.getColor(context, R.color.teal_200)
+    /**
+     * 轨道左右内缩量 = 手柄半径 + 1dp（留给 1dp 描边）。
+     *
+     * 关键：轨道不能铺满 View 宽度。手柄圆心落在轨道端点上，若端点就在 View 边界，
+     * 首秒 / 末秒的圆会有一半画到 View 外被裁掉（真机表现为"两端手柄各少一半"）。
+     */
+    private val thumbInset = thumbRadius + dpToPx(1f)
+
+    // 颜色（跟随深浅色主题）
+    private val trackBackgroundColor = ContextCompat.getColor(context, R.color.lc_inset)
+    private val selectedTrackColor = ContextCompat.getColor(context, R.color.lc_blue)
+    private val thumbFillColor = ContextCompat.getColor(context, R.color.white)
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val trackRect = RectF()
@@ -63,6 +71,12 @@ class TrimSeekBar @JvmOverloads constructor(
 
     // 当前拖动的标记：0=无, 1=开始, 2=结束
     private var draggingMarker = 0
+
+    init {
+        // setShadowLayer 在硬件加速下会被忽略，这里开启软件层（View 很小，开销可忽略）
+        setLayerType(LAYER_TYPE_SOFTWARE, null)
+        isClickable = true
+    }
 
     fun setOnRangeChangeListener(l: OnRangeChangeListener?) {
         listener = l
@@ -84,10 +98,11 @@ class TrimSeekBar @JvmOverloads constructor(
         val trackTop = centerY - trackHeight / 2
         val trackBottom = centerY + trackHeight / 2
 
+        // 轨道按手柄半径内缩，首尾手柄才能完整落在 View 内
         trackRect.set(
-            paddingLeft.toFloat(),
+            trackStart(),
             trackTop,
-            (width - paddingRight).toFloat(),
+            trackEnd(),
             trackBottom
         )
 
@@ -123,40 +138,22 @@ class TrimSeekBar @JvmOverloads constructor(
     }
 
     private fun drawMarker(canvas: Canvas, x: Float, isStart: Boolean) {
-        val centerY = height / 2f
-        val halfHeight = markerHeight / 2
-        val halfWidth = markerWidth / 2
+        val cy = height / 2f
 
-        paint.color = markerColor
-        paint.strokeWidth = dpToPx(2f)
+        // 白色圆形手柄 + 柔和投影（设计稿效果）
+        paint.style = Paint.Style.FILL
+        paint.color = thumbFillColor
+        paint.setShadowLayer(thumbShadowRadius, 0f, thumbShadowDy, 0x38000000)
+        canvas.drawCircle(x, cy, thumbRadius, paint)
+        paint.clearShadowLayer()
 
-        if (isStart) {
-            // 画 [ 形状：左边竖线 + 上下横线
-            val left = x - halfWidth
-            val right = x + halfWidth
-            val top = centerY - halfHeight
-            val bottom = centerY + halfHeight
+        // 极淡描边，避免白圆在浅底上"糊掉"
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dpToPx(1f)
+        paint.color = 0x14000000
+        canvas.drawCircle(x, cy, thumbRadius, paint)
 
-            // 左边竖线
-            canvas.drawLine(left, top, left, bottom, paint)
-            // 上横线
-            canvas.drawLine(left, top, right, top, paint)
-            // 下横线
-            canvas.drawLine(left, bottom, right, bottom, paint)
-        } else {
-            // 画 ] 形状：右边竖线 + 上下横线
-            val left = x - halfWidth
-            val right = x + halfWidth
-            val top = centerY - halfHeight
-            val bottom = centerY + halfHeight
-
-            // 右边竖线
-            canvas.drawLine(right, top, right, bottom, paint)
-            // 上横线
-            canvas.drawLine(left, top, right, top, paint)
-            // 下横线
-            canvas.drawLine(left, bottom, right, bottom, paint)
-        }
+        paint.style = Paint.Style.FILL
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -213,18 +210,26 @@ class TrimSeekBar @JvmOverloads constructor(
         return super.onTouchEvent(event)
     }
 
+    /** 轨道左端点（含手柄半径内缩）。 */
+    private fun trackStart(): Float = paddingLeft + thumbInset
+
+    /** 轨道右端点（含手柄半径内缩）。 */
+    private fun trackEnd(): Float = (width - paddingRight - thumbInset)
+        .coerceAtLeast(paddingLeft + thumbInset)
+
     private fun secToX(sec: Int): Float {
-        if (durationSec <= 0) return paddingLeft.toFloat()
-        val availableWidth = width - paddingLeft - paddingRight
+        if (durationSec <= 0) return trackStart()
+        val availableWidth = trackEnd() - trackStart()
         val ratio = sec.toFloat() / durationSec
-        return paddingLeft + ratio * availableWidth
+        return trackStart() + ratio * availableWidth
     }
 
     private fun xToSec(x: Float): Int {
         if (durationSec <= 0) return 0
-        val availableWidth = width - paddingLeft - paddingRight
-        val ratio = (x - paddingLeft) / availableWidth
-        return max(0, min((ratio * durationSec).toInt(), durationSec))
+        val availableWidth = trackEnd() - trackStart()
+        if (availableWidth <= 0f) return 0
+        val ratio = ((x - trackStart()) / availableWidth).coerceIn(0f, 1f)
+        return (ratio * durationSec).toInt()
     }
 
     private fun notifyListener(fromUser: Boolean) {

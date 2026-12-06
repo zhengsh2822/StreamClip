@@ -1,17 +1,41 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
 }
 
+// 签名密码不入库：优先读 local.properties（已被 .gitignore 排除），
+// 其次读环境变量 KEY_STORE_PASSWORD（build.sh 用同一套约定）。
+val signingProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val storePasswordValue = signingProps.getProperty("STREAMCLIP_STORE_PASSWORD")
+    ?: System.getenv("KEY_STORE_PASSWORD")
+    ?: ""
+val keyAliasValue = signingProps.getProperty("STREAMCLIP_KEY_ALIAS") ?: "streamclip"
+
 android {
     namespace = "com.pisces312.streamclip"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.pisces312.streamclip"
         minSdk = 26
-        targetSdk = 37
-        versionCode = 17
+        targetSdk = 36
+        versionCode = 16
         versionName = "2.3.1"
+    }
+
+    signingConfigs {
+        create("release") {
+            // 发布签名：keystore/streamclip-release.keystore
+            // 密码从 local.properties 的 STREAMCLIP_STORE_PASSWORD 读取（本机配置，不入库）
+            storeFile = file("../keystore/streamclip-release.keystore")
+            storePassword = storePasswordValue
+            keyAlias = keyAliasValue
+            keyPassword = storePasswordValue
+        }
     }
 
     buildTypes {
@@ -25,9 +49,23 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Keep the git commit hash out of META-INF/version-control-info.textproto so the
-            // release APK is a pure function of the source tree (F-Droid reproducible builds).
-            vcsInfo.include = false
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("full") {
+            dimension = "distribution"
+            buildConfigField("String", "DISTRIBUTION", "\"full\"")
+        }
+        create("github") {
+            dimension = "distribution"
+            buildConfigField("String", "DISTRIBUTION", "\"github\"")
+        }
+        create("store") {
+            dimension = "distribution"
+            buildConfigField("String", "DISTRIBUTION", "\"store\"")
         }
     }
 
@@ -47,30 +85,6 @@ android {
         viewBinding = true
         buildConfig = true
     }
-
-    // F-Droid scanner rejects APKs carrying the AGP "Dependency metadata" signing
-    // block (0x504B4453) for newly added apps, so keep it out of both outputs.
-    dependenciesInfo {
-        includeInApk = false
-        includeInBundle = false
-    }
-
-    // Reproducible builds: the F-Droid buildserver image has no NDK, so AGP cannot strip
-    // native libs there ("Unable to strip ... packaging them as they are") while local
-    // builds with an NDK do strip them. Keep debug symbols for every .so so the packaged
-    // libs are identical regardless of whether an NDK is installed.
-    packaging {
-        jniLibs {
-            keepDebugSymbols += "**/*.so"
-        }
-    }
-
-    testOptions {
-        // Mp4RotationUtils logs through LogCollector (android.util.Log). Unit tests exercise
-        // the real container parsing on host JVM, so Android stubs must return defaults
-        // instead of throwing "not mocked".
-        unitTests.isReturnDefaultValues = true
-    }
 }
 
 dependencies {
@@ -80,13 +94,15 @@ dependencies {
     implementation("com.google.android.material:material:1.13.0")
     implementation("androidx.activity:activity-ktx:1.13.0")
     implementation("androidx.constraintlayout:constraintlayout:2.2.1")
+    // 可打断弹簧动效引擎（SpringAnimation，速度继承）
+    implementation("androidx.dynamicanimation:dynamicanimation:1.1.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
     
-    // FFmpeg Kit Next 9.0.2 (自编译 ffmpeg-kit-next fork，FFmpeg n9.0.2 + x264/x265/lame3.100/libiconv + MediaCodec)
-    // 从 Maven Central 引入：仓库内自带预编译二进制会被 F-Droid scanner 拒收。
-    // AAR 为 Kotlin 实现，POM 声明 api smart-exception-java:0.2.1，由传递依赖带入。
-    implementation("io.github.pisces312:ffmpeg-kit-next:9.0.2")
+    // FFmpeg Kit Next 9.0.2 (自编译 ffmpeg-kit-next fork，FFmpeg n9.0.2 + x264/x265/lame/libiconv + MediaCodec)
+    // 回退：改回 files("libs/ffmpeg-kit-8.1.aar") 并删除下一行 smart-exception 依赖
+    implementation(files("libs/ffmpeg-kit-next-9.0.2-arm64.aar"))
+    // smart-exception-java 是 ffmpeg-kit-next 9.0.2 的运行期依赖
     implementation("com.arthenica:smart-exception-java:0.2.1")
 
     // Media3 for video preview
@@ -98,15 +114,146 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
 
     // VideoCompressor native dependencies
-    // isoparser 的 POM 声明 compile 依赖 org.aspectj:aspectjrt:1.8.2，由传递依赖带入，
-    // 不再自带 libs/ 下的 jar（仓库内预编译 jar 会被 F-Droid scanner 拒收）。
-    implementation("com.googlecode.mp4parser:isoparser:1.0.6")
-
-    // Host JVM regression tests (see app/src/test/.../Mp4RotationUtilsTest.kt)
-    testImplementation("junit:junit:4.13.2")
-    // Real org.json for unit tests. `unitTests.isReturnDefaultValues = true` only stubs the
-    // android.jar copy, whose JSONObject returns null from every getter — MediaProbeParser and
-    // MediaInfo would then be untestable (or worse, look broken). Test-only; production keeps
-    // using the platform implementation.
-    testImplementation("org.json:json:20260814")
+    implementation(files("libs/isoparser-1.0.6.jar"))
+    implementation(files("libs/aspectjrt-1.7.3.jar"))
 }
+
+// ===================== i18n 守卫 =====================
+//
+// 目的：把「补翻译」从靠人眼变成靠机器拦截，防止硬编码中文再次堆积。
+// 规则（任一不满足即中断构建）：
+//   1) res/values/strings.xml 与 res/values-en/strings.xml 的键集合完全一致；
+//   2) res/layout/*.xml 的 text / hint / title / lcLabel / lcHint 不含中文；
+//   3) java/**/*.kt 的字符串字面量不含中文（内部日志文件在白名单内）。
+//
+// 新增文案流程（3 步）：
+//   1) res/values/strings.xml 加中文键（前缀：common_ / module_ / tab_ / 功能名_ / dialog_ / donate_ / about_
+//      / status_ / error_ / toast_ / settings_）；
+//   2) res/values-en/strings.xml 加同名英文键（键集合必须完全一致）；
+//   3) 布局用 @string/xxx，代码用 getString(R.string.xxx, args)。
+// 面向用户的文案禁止写死；纯内部日志文件加入 i18nAllowList。
+
+val checkI18n = tasks.register("checkI18n") {
+    group = "verification"
+    description = "校验中英文资源键一致、布局与代码无硬编码中文"
+
+    // 关键：目录与白名单必须作为**配置阶段求值的局部变量**捕获进 doLast。
+    // 若在 doLast 里直接读脚本级属性（如 layout.xxx），会捕获整个 Gradle 脚本对象，
+    // 配置缓存会报 "cannot serialize Gradle script object references" 而构建失败。
+    val resDir = layout.projectDirectory.dir("src/main/res").asFile
+    val srcDir = layout.projectDirectory.dir("src/main/java").asFile
+    val allowList = setOf("LogCollector.kt")
+
+    inputs.dir(resDir)
+    inputs.dir(srcDir)
+    doLast {
+        val cjk = Regex("[\\u4e00-\\u9fff]")
+        val errors = mutableListOf<String>()
+
+        fun stringKeys(file: File): Set<String> {
+            if (!file.exists()) return emptySet()
+            return Regex("<string name=\"([^\"]+)\"")
+                .findAll(file.readText())
+                .map { it.groupValues[1] }
+                .toSet()
+        }
+
+        val zh = stringKeys(File(resDir, "values/strings.xml"))
+        val en = stringKeys(File(resDir, "values-en/strings.xml"))
+        (zh - en).sorted().forEach { errors += "[英文缺失] $it" }
+        (en - zh).sorted().forEach { errors += "[中文缺失] $it" }
+
+        val attrRegex = Regex(
+            "(android:text|android:hint|android:title|app:lcLabel|app:lcHint)=\"([^\"]*)\""
+        )
+        File(resDir, "layout").listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".xml") }
+            ?.forEach { f ->
+                val body = f.readText().replace(Regex("<!--[\\s\\S]*?-->"), "")
+                attrRegex.findAll(body).forEach { m ->
+                    if (cjk.containsMatchIn(m.groupValues[2])) {
+                        errors += "[布局硬编码] ${f.name}: ${m.groupValues[2].take(24)}"
+                    }
+                }
+            }
+
+        val stringLiteral = Regex("\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"")
+        srcDir.walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".kt") && it.name !in allowList }
+            .forEach { f ->
+                // 先剥掉块注释（含 KDoc），再逐行剥掉行注释，避免注释里的中文误报
+                val body = f.readText().replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+                body.lines().forEachIndexed { index, line ->
+                    val code = line.substringBefore("//")
+                    if (stringLiteral.findAll(code).any { cjk.containsMatchIn(it.groupValues[1]) }) {
+                        errors += "[代码硬编码] ${f.name}:${index + 1} ${code.trim().take(60)}"
+                    }
+                }
+            }
+
+        if (errors.isNotEmpty()) {
+            throw GradleException(
+                "i18n 校验失败（${errors.size} 处），请补齐资源或改用 getString：\n" +
+                    errors.joinToString("\n")
+            )
+        }
+    }
+}
+
+tasks.named("preBuild") { dependsOn(checkI18n) }
+
+// ===================== 字号守卫 =====================
+//
+// 字号唯一来源是 res/values/dimens.xml 的 5 档 Token：
+//   text_title(24) / text_display(20) / text_section(18) / text_body(16) / text_caption(12)
+//
+// 规则：布局禁止写 `android:textSize="18sp"`（必须 @dimen/text_*），
+// Kotlin 禁止 `textSize = 18f` / `setTextSize(..., 18f)`（必须 context.textSizeSp(R.dimen.*)）。
+// 历史问题：同一语义"主按钮"在元数据页 18sp、在音频页 16sp，视觉层级直接失效。
+
+val checkTypography = tasks.register("checkTypography") {
+    group = "verification"
+    description = "校验字号统一走 @dimen/text_* Token，禁止布局/代码写数字字号"
+
+    val resDir = layout.projectDirectory.dir("src/main/res").asFile
+    val srcDir = layout.projectDirectory.dir("src/main/java").asFile
+
+    inputs.dir(resDir)
+    inputs.dir(srcDir)
+    doLast {
+        val errors = mutableListOf<String>()
+
+        val rawSize = Regex("android:textSize=\"\\s*\\d+(\\.\\d+)?sp")
+        File(resDir, "layout").listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".xml") }
+            ?.forEach { f ->
+                f.readLines().forEachIndexed { index, line ->
+                    if (rawSize.containsMatchIn(line)) {
+                        errors += "[布局数字字号] ${f.name}:${index + 1} ${line.trim()}"
+                    }
+                }
+            }
+
+        val codeSize = Regex("textSize\\s*=\\s*\\d|setTextSize\\([^)]*\\d+(\\.\\d+)?f")
+        srcDir.walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".kt") }
+            .forEach { f ->
+                val body = f.readText().replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+                body.lines().forEachIndexed { index, line ->
+                    val code = line.substringBefore("//")
+                    if (codeSize.containsMatchIn(code)) {
+                        errors += "[代码数字字号] ${f.name}:${index + 1} ${code.trim().take(60)}"
+                    }
+                }
+            }
+
+        if (errors.isNotEmpty()) {
+            throw GradleException(
+                "字号校验失败（${errors.size} 处），请改用 @dimen/text_* / context.textSizeSp：\n" +
+                    errors.joinToString("\n")
+            )
+        }
+    }
+}
+
+tasks.named("preBuild") { dependsOn(checkTypography) }

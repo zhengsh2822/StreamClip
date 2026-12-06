@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  字号 Token（全项目唯一来源）。
+
+  ## 为什么需要
+  之前字号散落在三处：样式表、布局 `android:textSize`、Kotlin `textSize = 18f`。
+  同一个语义（如"主按钮"）在不同页面写成 16 或 18，视觉层级直接失效
+  （元数据「选择视频」18 vs 音频「选择文件」16 就是这么来的）。
+
+  ## 规则
+  - 组件与布局**只能**引用这里的 token，禁止写数字字号；
+  - 语义与字号的对应关系固定为 5 档（见下），不再新增中间档（14/17/22 等）；
+  - 调整全局字号只改本文件，所有页面同步变化；
+  - 构建守卫 `checkI18n` 会拦截布局/Kotlin 里的数字字号。
+-->
+<resources>
+
+    <!-- L1 页面大标题（顶栏模块名） -->
+    <dimen name="text_title">24sp</dimen>
+
+    <!-- L2 数值强调（时间、百分比、弹窗标题）：配 Text.Lc.Value 的 tnum 等宽数字 -->
+    <dimen name="text_display">20sp</dimen>
+
+    <!-- L3 卡片标题 / 主次按钮 / 底部导航文字 -->
+    <dimen name="text_section">18sp</dimen>
+
+    <!-- L4 正文 / 参数行标题 / 输入框 / 列表主文案 -->
+    <dimen name="text_body">16sp</dimen>
+
+    <!-- L5 辅助说明 / 值胶囊 / 徽章 / 分组小标题 / 幽灵按钮 -->
+    <dimen name="text_caption">12sp</dimen>
+
+    <!-- 卡片内"选择文件 / 选择视频"等紧凑按钮的最小高度（与全宽主 CTA 的 52dp 区分层级） -->
+    <dimen name="button_compact_height">44dp</dimen>
+
+</resources>

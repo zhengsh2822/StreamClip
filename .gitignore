@@ -1,53 +1,46 @@
-# Built application files
-*.apk
-*.aab
-*.ap_
-*.dex
-*.idsig
-releases/
-
-# Java/class files
-*.class
-
-# Kotlin
-*.kotlin_module
-
-# Gradle files
+# Gradle
 .gradle/
 build/
-*/build/
+!gradle/wrapper/gradle-wrapper.jar
 
-# Local configuration
-local.properties
-
-# IDE - Android Studio / IntelliJ
-*.iml
+# Android Studio / IDEA
 .idea/
-.cxx/
-.externalNativeBuild/
-.navigation/
+*.iml
+local.properties
 captures/
+.externalNativeBuild/
+.cxx/
 
-# OS files
+# 构建产物（apk_output 内含 35MB 安装包，不入库）
+apk_output/
+
+# 签名材料：绝不入库（含私钥与密码说明）
+keystore/
+*.keystore
+*.jks
+签名信息.txt
+# 签名备份压缩包：内含 keystore 私钥与密码说明，公开仓库绝对不可包含
+*.zip
+
+# 会话记忆：内含 keystore 密码明文与内部调试记录，不入库
+SESSION_MEMORY.md
+
+# AI / IDE 工具生成物（非源码）
+.qoder/
+.workbuddy/
+.screenshots/
+
+# 本地截图素材（README 未引用，8.5MB）
+screenshots/
+
+# Kotlin 编译缓存
+.kotlin/
+
+# 临时文件
+.tmp_*
+*.log
+*.hprof
+
+# 系统
 .DS_Store
 Thumbs.db
-
-# NDK
-obj/
-
-# Signing
-*.jks
-*.keystore
-
-# Log files
-*.log
-
-# AAR/JAR in libs (large binaries, manage separately)
-# Uncomment if you want to exclude them from git:
-# app/libs/*.aar
-# app/libs/*.jar
-.workbuddy/
-
-# Regression fixtures (video samples with real-world rotation/container quirks).
-# Regenerate locally with the commands documented in AGENTS.md.
-test_data/

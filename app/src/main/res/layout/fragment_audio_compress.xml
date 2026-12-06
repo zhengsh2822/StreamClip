@@ -4,44 +4,75 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
-    android:background="@color/gray_800">
+    android:clipToPadding="false"
+    android:paddingBottom="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="4dp">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnSelectVideo"
+        <!-- 选择卡 -->
+        <com.pisces312.streamclip.ui.widget.LcCard
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/select_media"
-            app:cornerRadius="8dp" />
-
-        <!-- 原视频信息卡片 -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardOriginalInfo"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            app:cardBackgroundColor="@color/gray_700"
-            app:cardCornerRadius="8dp"
-            app:cardElevation="2dp"
-            android:visibility="gone">
+            android:padding="20dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="12dp">
+                android:gravity="center_horizontal">
+
+                <ImageView
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:padding="12dp"
+                    android:src="@drawable/ic_audio"
+                    android:contentDescription="@string/select_media"
+                    android:background="@drawable/bg_lc_icon_button"
+                    app:tint="@color/lc_sky" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    style="@style/Text.Lc.Section"
+                    android:text="@string/select_media" />
+
+                <com.pisces312.streamclip.ui.widget.LcSecondaryButton
+                    android:id="@+id/btnSelectVideo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:minHeight="@dimen/button_compact_height"
+                    android:textColor="@color/lc_blue"
+                    android:text="@string/select_media" />
+            </LinearLayout>
+        </com.pisces312.streamclip.ui.widget.LcCard>
+
+        <!-- 原文件信息卡 -->
+        <com.pisces312.streamclip.ui.widget.LcCard
+            android:id="@+id/cardOriginalInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:padding="14dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/tvOriginalPath"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/white"
-                    android:textSize="12sp"
+                    style="@style/Text.Lc.Section"
                     android:ellipsize="middle"
                     android:singleLine="true" />
 
@@ -50,120 +81,90 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:textColor="@color/teal_200"
-                    android:textSize="12sp" />
+                    style="@style/Text.Lc.BodySecondary" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.pisces312.streamclip.ui.widget.LcCard>
 
-        <!-- 音频编码 -->
+        <!-- 音频参数：紧凑 Bento 列表 -->
+        <com.pisces312.streamclip.ui.widget.LcCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/rowAudioEncoder"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/audio_encoder"
+                    app:lcShowInfo="true" />
+
+                <!-- 音频详细选项：可打断弹簧展开/收起 -->
+                <LinearLayout
+                    android:id="@+id/panelAudioOptions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <com.pisces312.streamclip.ui.widget.LcDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp" />
+
+                    <com.pisces312.streamclip.ui.widget.LcParamRow
+                        android:id="@+id/rowAudioBitrate"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:lcLabel="@string/audio_bitrate"
+                        app:lcShowInfo="true" />
+
+                    <com.pisces312.streamclip.ui.widget.LcDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp" />
+
+                    <com.pisces312.streamclip.ui.widget.LcParamRow
+                        android:id="@+id/rowAudioSampleRate"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:lcLabel="@string/audio_sample_rate"
+                        app:lcShowInfo="true" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.pisces312.streamclip.ui.widget.LcCard>
+
+        <!-- 隐藏的数据载体：Spinner -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/audio_encoder"
-                android:textColor="@color/white"
-                android:textSize="14sp" />
+            android:orientation="vertical"
+            android:visibility="gone">
 
             <android.widget.Spinner
                 android:id="@+id/spinnerAudioEncoder"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="8dp" />
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
 
-            <ImageButton
-                android:id="@+id/btnHelpAudioEncoder"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_info"
-                app:tint="@color/teal_200" />
+            <android.widget.Spinner
+                android:id="@+id/spinnerAudioBitrate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <android.widget.Spinner
+                android:id="@+id/spinnerAudioSampleRate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
         </LinearLayout>
 
-        <!-- 音频选项面板 -->
-        <LinearLayout
-            android:id="@+id/panelAudioOptions"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <!-- 音频码率 -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/audio_bitrate"
-                    android:textColor="@color/white"
-                    android:textSize="14sp" />
-
-                <android.widget.Spinner
-                    android:id="@+id/spinnerAudioBitrate"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="8dp" />
-
-                <ImageButton
-                    android:id="@+id/btnHelpAudioBitrate"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/ic_info"
-                    app:tint="@color/teal_200" />
-            </LinearLayout>
-
-            <!-- 音频采样率 -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/audio_sample_rate"
-                    android:textColor="@color/white"
-                    android:textSize="14sp" />
-
-                <android.widget.Spinner
-                    android:id="@+id/spinnerAudioSampleRate"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="8dp" />
-
-                <ImageButton
-                    android:id="@+id/btnHelpAudioSampleRate"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/ic_info"
-                    app:tint="@color/teal_200" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- 执行按钮 -->
-        <com.google.android.material.button.MaterialButton
+        <!-- 主 CTA -->
+        <com.pisces312.streamclip.ui.widget.LcPrimaryButton
             android:id="@+id/btnCompress"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="@string/start_audio_compress"
-            app:cornerRadius="8dp" />
+            android:layout_marginTop="16dp"
+            android:text="@string/start_audio_compress" />
 
         <ProgressBar
             android:id="@+id/progressBar"
@@ -171,40 +172,37 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:progressTint="@color/lc_blue"
+            android:progressBackgroundTint="@color/lc_switch_off"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/tvProgress"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="@color/teal_200"
-            android:textSize="12sp"
+            android:layout_marginTop="6dp"
+            style="@style/Text.Lc.BodySecondary"
             android:visibility="gone" />
 
-        <!-- 输出信息卡片 -->
-        <com.google.android.material.card.MaterialCardView
+        <!-- 输出信息卡 -->
+        <com.pisces312.streamclip.ui.widget.LcCard
             android:id="@+id/cardOutputInfo"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            app:cardBackgroundColor="@color/gray_700"
-            app:cardCornerRadius="8dp"
-            app:cardElevation="2dp"
+            android:layout_marginTop="12dp"
+            android:padding="14dp"
             android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="12dp">
+                android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/tvOutputPath"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/white"
-                    android:textSize="12sp"
+                    style="@style/Text.Lc.Section"
                     android:ellipsize="middle"
                     android:singleLine="true" />
 
@@ -213,9 +211,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:textColor="@color/teal_200"
-                    android:textSize="12sp" />
+                    style="@style/Text.Lc.BodySecondary" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.pisces312.streamclip.ui.widget.LcCard>
     </LinearLayout>
 </ScrollView>

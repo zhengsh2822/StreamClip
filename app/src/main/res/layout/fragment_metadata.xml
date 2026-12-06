@@ -1,269 +1,306 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/gray_800"
-    android:fillViewport="true">
+    android:background="@color/lc_canvas"
+    android:fillViewport="true"
+    android:clipToPadding="false"
+    android:paddingBottom="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="4dp">
 
-        <!-- Header -->
-        <TextView
+        <!-- 视频选择卡 -->
+        <com.pisces312.streamclip.ui.widget.LcCard
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/title_metadata"
-            android:textColor="@color/white"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:layout_marginBottom="8dp" />
+            android:padding="14dp">
 
-        <!-- Video Selection -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    style="@style/Text.Lc.Section"
+                    android:text="@string/title_metadata" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <EditText
+                        android:id="@+id/etVideoPath"
+                        style="@style/Text.Lc.Body"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_input"
+                        android:textColor="@color/lc_ink_primary"
+                        android:textColorHint="@color/lc_ink_muted"
+                        android:hint="@string/metadata_select_video_hint"
+                        android:padding="12dp"
+                        android:inputType="textNoSuggestions"
+                        android:focusable="false"
+                        android:focusableInTouchMode="false"
+                        android:clickable="true" />
+
+                    <com.pisces312.streamclip.ui.widget.LcSecondaryButton
+                        android:id="@+id/btnSelectVideo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:minHeight="@dimen/button_compact_height"
+                        android:textColor="@color/lc_blue"
+                        android:text="@string/select_video" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.pisces312.streamclip.ui.widget.LcCard>
+
+        <!-- 内嵌封面卡：检测结果 + 移除封面 / 刷新系统缩略图 -->
+        <com.pisces312.streamclip.ui.widget.LcCard
+            android:id="@+id/cardCover"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:padding="14dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    style="@style/Text.Lc.Section"
+                    android:text="@string/metadata_cover_section" />
+
+                <TextView
+                    android:id="@+id/tvCoverStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    style="@style/Text.Lc.BodySecondary"
+                    android:text="@string/metadata_cover_absent" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <com.pisces312.streamclip.ui.widget.LcSecondaryButton
+                        android:id="@+id/btnRemoveCover"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:minHeight="@dimen/button_compact_height"
+                        android:textColor="@color/lc_blue"
+                        android:text="@string/metadata_remove_cover" />
+
+                    <Space
+                        android:layout_width="8dp"
+                        android:layout_height="1dp" />
+
+                    <com.pisces312.streamclip.ui.widget.LcSecondaryButton
+                        android:id="@+id/btnRefreshThumbnail"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:minHeight="@dimen/button_compact_height"
+                        android:textColor="@color/lc_blue"
+                        android:text="@string/metadata_refresh_thumbnail" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.pisces312.streamclip.ui.widget.LcCard>
+
+        <!-- 可编辑字段：Bento 分组卡 -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="8dp"
+            style="@style/Text.Lc.GroupLabel"
+            android:text="@string/metadata_fields" />
+
+        <com.pisces312.streamclip.ui.widget.LcCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="14dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <!-- 标题 -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    style="@style/Text.Lc.BodySecondary"
+                    android:text="@string/metadata_title" />
+
+                <EditText
+                    android:id="@+id/etTitle"
+                    style="@style/Text.Lc.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="12dp"
+                    android:background="@drawable/bg_input"
+                    android:textColor="@color/lc_ink_primary"
+                    android:textColorHint="@color/lc_ink_muted"
+                    android:hint="@string/metadata_title_hint"
+                    android:padding="12dp"
+                    android:inputType="text" />
+
+                <!-- 作者 -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    style="@style/Text.Lc.BodySecondary"
+                    android:text="@string/metadata_artist" />
+
+                <EditText
+                    android:id="@+id/etArtist"
+                    style="@style/Text.Lc.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="12dp"
+                    android:background="@drawable/bg_input"
+                    android:textColor="@color/lc_ink_primary"
+                    android:textColorHint="@color/lc_ink_muted"
+                    android:hint="@string/metadata_artist_hint"
+                    android:padding="12dp"
+                    android:inputType="text" />
+
+                <!-- 创建时间 -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    style="@style/Text.Lc.BodySecondary"
+                    android:text="@string/metadata_creation_time" />
+
+                <EditText
+                    android:id="@+id/etCreationTime"
+                    style="@style/Text.Lc.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="12dp"
+                    android:background="@drawable/bg_input"
+                    android:textColor="@color/lc_ink_primary"
+                    android:textColorHint="@color/lc_ink_muted"
+                    android:hint="@string/metadata_creation_time_hint"
+                    android:padding="12dp"
+                    android:inputType="text" />
+
+                <!-- GPS 位置 -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    style="@style/Text.Lc.BodySecondary"
+                    android:text="@string/metadata_location" />
+
+                <EditText
+                    android:id="@+id/etLocation"
+                    style="@style/Text.Lc.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="12dp"
+                    android:background="@drawable/bg_input"
+                    android:textColor="@color/lc_ink_primary"
+                    android:textColorHint="@color/lc_ink_muted"
+                    android:hint="@string/metadata_location_hint"
+                    android:padding="12dp"
+                    android:inputType="text" />
+
+                <!-- 备注 -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    style="@style/Text.Lc.BodySecondary"
+                    android:text="@string/metadata_comment" />
+
+                <EditText
+                    android:id="@+id/etComment"
+                    style="@style/Text.Lc.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:background="@drawable/bg_input"
+                    android:textColor="@color/lc_ink_primary"
+                    android:textColorHint="@color/lc_ink_muted"
+                    android:hint="@string/metadata_comment_hint"
+                    android:padding="12dp"
+                    android:inputType="textMultiLine"
+                    android:minLines="2"
+                    android:maxLines="4" />
+            </LinearLayout>
+        </com.pisces312.streamclip.ui.widget.LcCard>
+
+        <!-- 主次按钮双层级 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="16dp">
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
 
-            <EditText
-                android:id="@+id/etVideoPath"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/bg_input"
-                android:textColor="@color/white"
-                android:textColorHint="@color/gray_500"
-                android:hint="@string/metadata_select_video_hint"
-                android:padding="12dp"
-                android:textSize="14sp"
-                android:inputType="textNoSuggestions"
-                android:focusable="false"
-                android:focusableInTouchMode="false"
-                android:clickable="true" />
-
-            <Button
-                android:id="@+id/btnSelectVideo"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/select_video"
-                android:layout_marginStart="8dp"
-                android:minWidth="80dp" />
-
-        </LinearLayout>
-
-        <!-- Metadata Fields -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/metadata_fields"
-            android:textColor="@color/gray_400"
-            android:textSize="12sp"
-            android:layout_marginBottom="12dp" />
-
-        <!-- Title -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/metadata_title"
-            android:textColor="@color/gray_400"
-            android:textSize="14sp"
-            android:layout_marginBottom="4dp" />
-
-        <EditText
-            android:id="@+id/etTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_input"
-            android:textColor="@color/white"
-            android:textColorHint="@color/gray_500"
-            android:hint="@string/metadata_title_hint"
-            android:padding="12dp"
-            android:textSize="14sp"
-            android:inputType="text"
-            android:layout_marginBottom="12dp" />
-
-        <!-- Artist -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/metadata_artist"
-            android:textColor="@color/gray_400"
-            android:textSize="14sp"
-            android:layout_marginBottom="4dp" />
-
-        <EditText
-            android:id="@+id/etArtist"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_input"
-            android:textColor="@color/white"
-            android:textColorHint="@color/gray_500"
-            android:hint="@string/metadata_artist_hint"
-            android:padding="12dp"
-            android:textSize="14sp"
-            android:inputType="text"
-            android:layout_marginBottom="12dp" />
-
-        <!-- Creation Time -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/metadata_creation_time"
-            android:textColor="@color/gray_400"
-            android:textSize="14sp"
-            android:layout_marginBottom="4dp" />
-
-        <EditText
-            android:id="@+id/etCreationTime"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_input"
-            android:textColor="@color/white"
-            android:textColorHint="@color/gray_500"
-            android:hint="@string/metadata_creation_time_hint"
-            android:padding="12dp"
-            android:textSize="14sp"
-            android:inputType="text"
-            android:layout_marginBottom="12dp" />
-
-        <!-- Location (GPS) -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/metadata_location"
-            android:textColor="@color/gray_400"
-            android:textSize="14sp"
-            android:layout_marginBottom="4dp" />
-
-        <EditText
-            android:id="@+id/etLocation"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_input"
-            android:textColor="@color/white"
-            android:textColorHint="@color/gray_500"
-            android:hint="@string/metadata_location_hint"
-            android:padding="12dp"
-            android:textSize="14sp"
-            android:inputType="text"
-            android:layout_marginBottom="12dp" />
-
-        <!-- Comment -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/metadata_comment"
-            android:textColor="@color/gray_400"
-            android:textSize="14sp"
-            android:layout_marginBottom="4dp" />
-
-        <EditText
-            android:id="@+id/etComment"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_input"
-            android:textColor="@color/white"
-            android:textColorHint="@color/gray_500"
-            android:hint="@string/metadata_comment_hint"
-            android:padding="12dp"
-            android:textSize="14sp"
-            android:inputType="textMultiLine"
-            android:minLines="2"
-            android:maxLines="4"
-            android:layout_marginBottom="16dp" />
-
-        <!-- Embedded Cover -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/metadata_cover_section"
-            android:textColor="@color/gray_400"
-            android:textSize="12sp"
-            android:layout_marginBottom="12dp" />
-
-        <TextView
-            android:id="@+id/tvCoverStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="@color/gray_400"
-            android:textSize="14sp"
-            android:layout_marginBottom="8dp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center">
-
-            <Button
-                android:id="@+id/btnRemoveCover"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/metadata_remove_cover"
-                android:layout_marginEnd="8dp"
-                android:enabled="false" />
-
-            <Button
-                android:id="@+id/btnRefreshThumbnail"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/metadata_refresh_thumbnail"
-                android:enabled="false" />
-
-        </LinearLayout>
-
-        <Space
-            android:layout_width="match_parent"
-            android:layout_height="16dp" />
-
-        <!-- Action Buttons -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center">
-
-            <Button
+            <com.pisces312.streamclip.ui.widget.LcSecondaryButton
                 android:id="@+id/btnReset"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/reset"
-                android:layout_marginEnd="8dp"
                 android:enabled="false" />
 
-            <Button
+            <Space
+                android:layout_width="10dp"
+                android:layout_height="1dp" />
+
+            <com.pisces312.streamclip.ui.widget.LcPrimaryButton
                 android:id="@+id/btnSave"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/metadata_save"
                 android:enabled="false" />
-
         </LinearLayout>
 
-        <!-- Progress -->
         <ProgressBar
             android:id="@+id/progressBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:visibility="gone"
             style="?android:attr/progressBarStyleHorizontal"
-            android:layout_marginTop="16dp" />
+            android:progressTint="@color/lc_blue"
+            android:progressBackgroundTint="@color/lc_switch_off"
+            android:layout_marginTop="14dp" />
 
         <TextView
             android:id="@+id/tvStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/white"
+            style="@style/Text.Lc.BodySecondary"
             android:visibility="gone"
-            android:layout_marginTop="4dp"
-            android:textSize="14sp" />
+            android:layout_marginTop="6dp" />
 
     </LinearLayout>
 

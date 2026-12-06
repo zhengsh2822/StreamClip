@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  深色模式配色（对照 values/colors.xml 的同名 Token）。
+
+  方向：中性深灰（不用纯黑，避免 OLED 上的"死黑"与高对比刺眼），
+  卡片比画布略亮一档形成层级，主色在深色下提亮以保证对比度。
+-->
+<resources>
+
+    <!-- ========== 1. 画布与容器 ========== -->
+    <color name="lc_canvas">#0F1115</color>
+    <!-- 顶栏渐变终点：与画布同色但全透明（不能是透明黑，否则渐变发灰） -->
+    <color name="lc_canvas_fade">#000F1115</color>
+    <!-- 顶栏渐变中段：画布同色、约 70% 不透明 -->
+    <color name="lc_canvas_fade_mid">#B30F1115</color>
+    <color name="lc_card">#1A1D23</color>
+    <!-- 深色：卡面 #1A1D23，边框用低透明白形成高光边 -->
+    <color name="lc_card_border">#1FFFFFFF</color>
+    <color name="lc_inset">#23262E</color>
+    <color name="lc_inset_soft">#1E2128</color>
+    <!-- 分段控制器：深色下轨道比画布亮一档、滑块再亮一档，保证"默认/选中"一眼可分 -->
+    <color name="lc_segment_track">#23262E</color>
+    <color name="lc_segment_thumb">#3D444F</color>
+
+    <!-- ========== 2. 文字 ========== -->
+    <color name="lc_ink_primary">#F1F5F9</color>
+    <color name="lc_ink_secondary">#A8B3C4</color>
+    <color name="lc_ink_muted">#6B7688</color>
+    <color name="lc_ink_on_accent">#FFFFFF</color>
+
+    <!-- ========== 3. 主色（深色下提亮） ========== -->
+    <color name="lc_blue">#399EEE</color>
+    <color name="lc_blue_pressed">#2D87D4</color>
+    <color name="lc_sky">#38BDF8</color>
+    <color name="lc_blue_soft">#1E2F40</color>
+    <color name="lc_sky_soft">#0C2432</color>
+
+    <!-- ========== 4. 语义状态色 ========== -->
+    <color name="lc_mint">#34D399</color>
+    <color name="lc_mint_soft">#0F2A22</color>
+    <color name="lc_amber">#FBBF24</color>
+    <color name="lc_amber_soft">#2A2010</color>
+    <color name="lc_rose">#FB7185</color>
+    <color name="lc_rose_soft">#2A1218</color>
+
+    <!-- ========== 5. 描边 / 分割线 / 阴影 ========== -->
+    <color name="lc_border">#1AFFFFFF</color>
+    <color name="lc_border_strong">#24FFFFFF</color>
+    <color name="lc_divider">#14FFFFFF</color>
+    <color name="lc_switch_off">#374151</color>
+    <color name="lc_ripple">#1FFFFFFF</color>
+
+    <!-- ========== 6. 毛玻璃 / 遮罩 ========== -->
+    <color name="lc_glass">#D11A1D23</color>
+    <color name="lc_glass_border">#1AFFFFFF</color>
+    <color name="lc_scrim">#99000000</color>
+
+    <!-- ========== 7. 导航胶囊 ========== -->
+    <color name="lc_nav_bg">#22262E</color>
+    <color name="lc_nav_thumb">#33FFFFFF</color>
+    <!-- 深色主题：深灰胶囊 + 浅字 -->
+    <color name="lc_toast_bg">#2A2E36</color>
+    <color name="lc_toast_text">#F1F5F9</color>
+    <color name="lc_nav_shadow_spot">#99000000</color>
+    <color name="lc_nav_shadow_ambient">#4D000000</color>
+    <color name="lc_nav_stroke">#14FFFFFF</color>
+
+    <!-- ========== 8. 波形编辑器（深色适配） ========== -->
+    <color name="waveform_grid">#2A2F3A</color>
+    <color name="waveform_selected">#60A5FA</color>
+    <color name="waveform_unselected">#6B7688</color>
+    <color name="waveform_unselected_bkgnd">#23262E</color>
+    <color name="waveform_border">#3A4150</color>
+    <color name="waveform_playback">#FBBF24</color>
+    <color name="waveform_timecode">#F1F5F9</color>
+    <color name="waveform_timecode_shadow">#00000000</color>
+    <color name="waveform_scrollbar_track">#1FFFFFFF</color>
+    <color name="waveform_scrollbar_thumb">#80A8B3C4</color>
+    <color name="waveform_highlight">#3360A5FA</color>
+    <color name="waveform_highlight_border">#60A5FA</color>
+</resources>

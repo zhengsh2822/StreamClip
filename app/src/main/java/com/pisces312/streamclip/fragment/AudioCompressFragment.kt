@@ -20,24 +20,21 @@ import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.LcAlert
+import com.pisces312.streamclip.ui.LcToast
 import com.pisces312.streamclip.databinding.FragmentAudioCompressBinding
 import com.pisces312.streamclip.model.CompressConfig
 import com.pisces312.streamclip.service.FFmpegService
 import com.pisces312.streamclip.util.FileUtils
 import com.pisces312.streamclip.util.LogCollector
+import com.pisces312.streamclip.util.SessionStore
 import com.pisces312.streamclip.util.SettingsManager
+import com.pisces312.streamclip.ui.widget.LcParamPicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class AudioCompressFragment : Fragment() {
-
-    interface FfmpegLogDialog {
-        fun addLog(log: FFmpegService.LogLine)
-        fun onComplete(success: Boolean)
-        fun updateProgress(progress: FFmpegService.Progress)
-        var onCancel: (() -> Unit)?
-    }
 
     private var _binding: FragmentAudioCompressBinding? = null
     private val binding get() = _binding!!
@@ -77,7 +74,7 @@ class AudioCompressFragment : Fragment() {
         binding.spinnerAudioEncoder.adapter = ArrayAdapter(
             requireContext(),
             android.R.layout.simple_spinner_dropdown_item,
-            CompressConfig.AUDIO_ENCODERS.map { localizeLabel(it.first, it.second) }
+            CompressConfig.AUDIO_ENCODERS.map { getString(it.second) }
         )
         binding.spinnerAudioEncoder.setSelection(2) // AAC default (index 0=none, 1=copy)
 
@@ -85,7 +82,7 @@ class AudioCompressFragment : Fragment() {
         binding.spinnerAudioBitrate.adapter = ArrayAdapter(
             requireContext(),
             android.R.layout.simple_spinner_dropdown_item,
-            CompressConfig.AUDIO_BITRATES.map { localizeLabel(it.first, it.second) }
+            CompressConfig.AUDIO_BITRATES.map { getString(it.second) }
         )
         binding.spinnerAudioBitrate.setSelection(3) // 128k
 
@@ -93,24 +90,23 @@ class AudioCompressFragment : Fragment() {
         binding.spinnerAudioSampleRate.adapter = ArrayAdapter(
             requireContext(),
             android.R.layout.simple_spinner_dropdown_item,
-            CompressConfig.AUDIO_SAMPLE_RATES.map { localizeLabel(it.first, it.second) }
+            CompressConfig.AUDIO_SAMPLE_RATES.map { getString(it.second) }
         )
         binding.spinnerAudioSampleRate.setSelection(0) // copy default
 
         setupAudioVisibilityListener()
     }
 
-    private fun localizeLabel(key: String, fallback: String): String = when (key) {
-        "none" -> getString(R.string.cfg_none)
-        "copy" -> getString(R.string.cfg_copy)
-        else -> fallback
-    }
-
     private fun setupAudioVisibilityListener() {
         binding.spinnerAudioEncoder.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val encoder = CompressConfig.AUDIO_ENCODERS[position].first
-                binding.panelAudioOptions.visibility = if (encoder == "copy" || encoder == "none") View.GONE else View.VISIBLE
+                // 音频详细选项：可打断弹簧展开/收起
+                if (encoder == "copy" || encoder == "none") {
+                    com.pisces312.streamclip.ui.spring.SpringCollapse.collapse(binding.panelAudioOptions)
+                } else {
+                    com.pisces312.streamclip.ui.spring.SpringCollapse.expand(binding.panelAudioOptions)
+                }
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
@@ -118,14 +114,16 @@ class AudioCompressFragment : Fragment() {
     }
 
     private fun setupHelpButtons() {
-        val helpMap = mapOf(
-            binding.btnHelpAudioEncoder to "audio",
-            binding.btnHelpAudioBitrate to "audioBitrate",
-            binding.btnHelpAudioSampleRate to "audioSampleRate"
-        )
-        helpMap.forEach { (view, key) ->
-            view.setOnClickListener { showHelpDialog(key) }
-        }
+        // 参数行左侧的 i 提示圆点
+        binding.rowAudioEncoder.setOnInfoClick { showHelpDialog("audio") }
+        binding.rowAudioBitrate.setOnInfoClick { showHelpDialog("audioBitrate") }
+        binding.rowAudioSampleRate.setOnInfoClick { showHelpDialog("audioSampleRate") }
+
+        // 参数行 ↔ 隐藏 Spinner 绑定（点击弹出底部弹簧选择面板）
+        val activity = requireActivity()
+        LcParamPicker.bindSpinner(binding.rowAudioEncoder, binding.spinnerAudioEncoder, activity)
+        LcParamPicker.bindSpinner(binding.rowAudioBitrate, binding.spinnerAudioBitrate, activity)
+        LcParamPicker.bindSpinner(binding.rowAudioSampleRate, binding.spinnerAudioSampleRate, activity)
     }
 
     private fun showHelpDialog(key: String) {
@@ -139,11 +137,12 @@ class AudioCompressFragment : Fragment() {
         val message = if (messageRes != null) {
             try { getString(resources.getIdentifier(messageRes, "string", requireContext().packageName)) } catch (e: Exception) { getString(R.string.info_no_help) }
         } else getString(R.string.info_no_help)
-        AlertDialog.Builder(requireContext())
-            .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton(getString(R.string.ok), null)
-            .show()
+        LcAlert.show(
+            context = requireContext(),
+            title = title,
+            message = message,
+            positive = getString(R.string.ok)
+        )
     }
 
     private fun setupButtons() {
@@ -166,42 +165,98 @@ class AudioCompressFragment : Fragment() {
             if (videoPath != null) {
                 executeCompress()
             } else {
-                Toast.makeText(requireContext(), getString(R.string.please_select_video), Toast.LENGTH_SHORT).show()
+                LcToast.show(requireContext(), getString(R.string.please_select_video))
             }
         }
 
         binding.btnCompress.text = getString(R.string.start_audio_compress)
+
+        restoreState()
     }
 
     private fun handleVideoSelected(uri: Uri) {
         val path = FileUtils.getPathFromUri(requireContext(), uri)
         if (path != null) {
-            videoPath = path
-            binding.cardOutputInfo.visibility = View.GONE
             SettingsManager.setLastVideoDir(requireContext(), uri)
-            sourceFileTimes = FileUtils.readFileTimes(path)
-            isAudioOnlyInput = false
-            originalMediaInfo = null
+            SessionStore.takeUriPermission(requireContext(), uri)
+            applySelectedPath(path)
+            persistState()
+        } else {
+            LcToast.show(requireContext(), getString(R.string.cannot_get_path))
+        }
+    }
 
-            lifecycleScope.launch(Dispatchers.IO) {
-                val info = FFmpegService.probeMediaInfo(path)
-                withContext(Dispatchers.Main) {
-                    if (info != null) {
-                        originalMediaInfo = info
-                        isAudioOnlyInput = info.video == null
-                        if (info.video != null) {
-                            showVideoInfo()
-                        } else if (info.audio != null) {
-                            showAudioInfo(path, info)
-                        } else {
-                            Toast.makeText(requireContext(), R.string.info_format_error, Toast.LENGTH_SHORT).show()
-                        }
+    /** 应用"已选文件"的界面状态（首次选择与冷启动恢复共用）。 */
+    private fun applySelectedPath(path: String) {
+        videoPath = path
+        binding.cardOutputInfo.visibility = View.GONE
+        sourceFileTimes = FileUtils.readFileTimes(path)
+        isAudioOnlyInput = false
+        originalMediaInfo = null
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            val info = FFmpegService.probeMediaInfo(path)
+            withContext(Dispatchers.Main) {
+                if (info != null) {
+                    originalMediaInfo = info
+                    isAudioOnlyInput = info.video == null
+                    if (info.video != null) {
+                        showVideoInfo()
+                    } else if (info.audio != null) {
+                        showAudioInfo(path, info)
+                    } else {
+                        LcToast.show(requireContext(), requireContext().getString(R.string.info_format_error))
                     }
                 }
             }
-        } else {
-            Toast.makeText(requireContext(), getString(R.string.cannot_get_path), Toast.LENGTH_SHORT).show()
         }
+    }
+
+    // ===================== 操作记忆 =====================
+
+    private fun persistState() {
+        val ctx = context ?: return
+        SessionStore.putString(ctx, PAGE, KEY_PATH, videoPath)
+        val positions = listOf(
+            binding.spinnerAudioEncoder.selectedItemPosition,
+            binding.spinnerAudioBitrate.selectedItemPosition,
+            binding.spinnerAudioSampleRate.selectedItemPosition
+        ).joinToString(",")
+        SessionStore.putString(ctx, PAGE, KEY_POSITIONS, positions)
+    }
+
+    private fun restoreState() {
+        val ctx = context ?: return
+        view?.post {
+            SessionStore.string(ctx, PAGE, KEY_POSITIONS)
+                ?.split(",")
+                ?.mapNotNull { it.toIntOrNull() }
+                ?.let { saved ->
+                    listOf(
+                        binding.spinnerAudioEncoder,
+                        binding.spinnerAudioBitrate,
+                        binding.spinnerAudioSampleRate
+                    ).forEachIndexed { index, spinner ->
+                        val pos = saved.getOrNull(index) ?: return@forEachIndexed
+                        val count = spinner.adapter?.count ?: 0
+                        if (pos in 0 until count) spinner.setSelection(pos, false)
+                    }
+                }
+            SessionStore.string(ctx, PAGE, KEY_PATH)?.let { path ->
+                if (java.io.File(path).exists()) applySelectedPath(path) else SessionStore.clearPage(ctx, PAGE)
+            }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        persistState()
+    }
+
+    private companion object {
+        const val PAGE = "audio_compress"
+        const val KEY_PATH = "path"
+        const val KEY_POSITIONS = "positions"
     }
 
     private fun showAudioInfo(path: String, info: com.pisces312.streamclip.model.MediaInfo) {
@@ -236,7 +291,7 @@ class AudioCompressFragment : Fragment() {
         val audioSampleRate = CompressConfig.AUDIO_SAMPLE_RATES[binding.spinnerAudioSampleRate.selectedItemPosition].first
 
         val sourceFile = java.io.File(path)
-        val outputDir = SettingsManager.getOutputDir(requireContext(), sourceFile)
+        val outputDir = SettingsManager.getOutputDir(requireContext(), sourceFile, "AudioCompress")
 
         // Determine output extension based on input type and encoder
         val outputExt = if (isAudioOnlyInput) {
@@ -244,6 +299,7 @@ class AudioCompressFragment : Fragment() {
                 "aac" -> "m4a"
                 "libmp3lame" -> "mp3"
                 "flac" -> "flac"
+                "libopus" -> "opus"
                 else -> originalMediaInfo?.audioExtension ?: "m4a"
             }
         } else {
@@ -288,7 +344,7 @@ class AudioCompressFragment : Fragment() {
             requireActivity().window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
 
-        val logDialog = showFfmpegLogDialog(cmd)
+        val logDialog = com.pisces312.streamclip.ui.FfmpegLogSheet.show(requireContext(), cmd)
 
         val compressJob = viewLifecycleOwner.lifecycleScope.launch {
             val totalTimeMs = originalMediaInfo?.durationMs ?: -1L
@@ -345,76 +401,11 @@ class AudioCompressFragment : Fragment() {
                             FileUtils.applyFileTimes(outPath, creation, modified)
                         }
                     }
-                    Toast.makeText(requireContext(), getString(R.string.compress_complete, outFileName), Toast.LENGTH_LONG).show()
+                    LcToast.show(requireContext(), getString(R.string.compress_complete, outFileName))
                 } else {
-                    Toast.makeText(requireContext(), getString(R.string.compress_failed, result.error), Toast.LENGTH_SHORT).show()
+                    LcToast.show(requireContext(), getString(R.string.compress_failed, result.error))
                 }
             }
-        }
-    }
-
-    private fun showFfmpegLogDialog(command: String): FfmpegLogDialog {
-        val dialogView = layoutInflater.inflate(R.layout.dialog_ffmpeg_log, null)
-        val tvCommand = dialogView.findViewById<TextView>(R.id.tvCommand)
-        val tvLogs = dialogView.findViewById<TextView>(R.id.tvLogs)
-        val btnCopy = dialogView.findViewById<Button>(R.id.btnCopy)
-        val btnCancel = dialogView.findViewById<Button>(R.id.btnCancel)
-
-        tvCommand.text = command
-
-        val dialog = AlertDialog.Builder(requireContext())
-            .setView(dialogView)
-            .setCancelable(false)
-            .create()
-
-        val logBuilder = StringBuilder()
-
-        btnCopy.setOnClickListener {
-            val clipboard = requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            val clip = android.content.ClipData.newPlainText("FFmpeg Log", "Command:\n$command\n\nLogs:\n$logBuilder")
-            clipboard.setPrimaryClip(clip)
-            Toast.makeText(requireContext(), getString(R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
-        }
-
-        var onCancelCallback: (() -> Unit)? = null
-        val cancelHandler = Handler(Looper.getMainLooper())
-        btnCancel.setOnClickListener {
-            val callback = onCancelCallback
-            if (callback != null) {
-                callback()
-                onCancelCallback = null
-                btnCancel.isEnabled = false
-                btnCancel.text = getString(R.string.cancelling)
-                cancelHandler.postDelayed({
-                    if (dialog.isShowing) {
-                        btnCancel.isEnabled = true
-                        btnCancel.text = getString(R.string.close)
-                    }
-                }, 500)
-            } else {
-                dialog.dismiss()
-            }
-        }
-
-        dialog.show()
-
-        return object : FfmpegLogDialog {
-            override fun addLog(log: FFmpegService.LogLine) {
-                logBuilder.append(log.text).append("\n")
-                tvLogs.text = logBuilder.toString()
-                (tvLogs.parent as? android.widget.ScrollView)?.post {
-                    (tvLogs.parent as? android.widget.ScrollView)?.fullScroll(android.view.View.FOCUS_DOWN)
-                }
-            }
-            override fun onComplete(success: Boolean) {
-                onCancelCallback = null
-                btnCancel.isEnabled = true
-                btnCancel.text = if (success) getString(R.string.done) else getString(R.string.close)
-            }
-            override var onCancel: (() -> Unit)?
-                get() = onCancelCallback
-                set(value) { onCancelCallback = value }
-            override fun updateProgress(progress: FFmpegService.Progress) {}
         }
     }
 

@@ -47,28 +47,50 @@ class BatchTaskAdapter(
         }
 
         binding.progressBar.isVisible = task.status == TaskStatus.RUNNING || task.status == TaskStatus.PENDING
+
+        // 状态图标按语义配色：完成绿 / 取消橙 / 失败红 / 处理中主题蓝
+        val statusColor = when (task.status) {
+            TaskStatus.COMPLETED -> com.pisces312.streamclip.R.color.lc_mint
+            TaskStatus.FAILED -> com.pisces312.streamclip.R.color.lc_rose
+            TaskStatus.CANCELLED -> com.pisces312.streamclip.R.color.lc_amber
+            else -> com.pisces312.streamclip.R.color.lc_blue
+        }
+        // 线性风格自绘图标（语义配色见上方 statusColor）
         binding.ivStatus.setImageResource(
             when (task.status) {
-                TaskStatus.COMPLETED -> android.R.drawable.checkbox_on_background
-                TaskStatus.FAILED -> android.R.drawable.ic_delete
-                TaskStatus.CANCELLED -> android.R.drawable.ic_menu_close_clear_cancel
-                else -> android.R.drawable.ic_menu_upload
+                TaskStatus.COMPLETED -> com.pisces312.streamclip.R.drawable.ic_status_done
+                TaskStatus.FAILED -> com.pisces312.streamclip.R.drawable.ic_status_failed
+                TaskStatus.CANCELLED -> com.pisces312.streamclip.R.drawable.ic_status_cancel
+                TaskStatus.RUNNING, TaskStatus.PENDING -> com.pisces312.streamclip.R.drawable.ic_status_running
+                TaskStatus.PAUSED -> com.pisces312.streamclip.R.drawable.ic_status_cancel
             }
+        )
+        binding.ivStatus.setColorFilter(
+            androidx.core.content.ContextCompat.getColor(binding.root.context, statusColor)
         )
 
         when (task.status) {
             TaskStatus.FAILED -> {
-                binding.btnAction.setImageResource(android.R.drawable.ic_menu_revert)
+                binding.btnAction.setImageResource(com.pisces312.streamclip.R.drawable.ic_status_failed)
+                binding.btnAction.setColorFilter(
+                    androidx.core.content.ContextCompat.getColor(binding.root.context, com.pisces312.streamclip.R.color.lc_rose)
+                )
                 binding.btnAction.setOnClickListener { onRetry(task.id) }
                 binding.btnAction.isVisible = true
             }
             TaskStatus.RUNNING, TaskStatus.PENDING -> {
-                binding.btnAction.setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
+                binding.btnAction.setImageResource(com.pisces312.streamclip.R.drawable.ic_status_cancel)
+                binding.btnAction.setColorFilter(
+                    androidx.core.content.ContextCompat.getColor(binding.root.context, com.pisces312.streamclip.R.color.lc_amber)
+                )
                 binding.btnAction.setOnClickListener { onCancel(task.id) }
                 binding.btnAction.isVisible = true
             }
             TaskStatus.COMPLETED -> {
-                binding.btnAction.setImageResource(android.R.drawable.ic_menu_gallery)
+                binding.btnAction.setImageResource(com.pisces312.streamclip.R.drawable.ic_status_video)
+                binding.btnAction.setColorFilter(
+                    androidx.core.content.ContextCompat.getColor(binding.root.context, com.pisces312.streamclip.R.color.lc_mint)
+                )
                 binding.btnAction.setOnClickListener { onOpen(task.outputPath) }
                 binding.btnAction.isVisible = true
             }

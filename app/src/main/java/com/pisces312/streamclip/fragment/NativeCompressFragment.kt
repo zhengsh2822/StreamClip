@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.LcToast
 import com.pisces312.streamclip.databinding.FragmentNativeCompressBinding
 import com.pisces312.streamclip.util.FileUtils
 import com.pisces312.streamclip.util.LogCollector
@@ -69,19 +70,37 @@ class NativeCompressFragment : Fragment() {
         setupFrameRateSpinner()
         setupIFrameIntervalSeekBar()
         setupButtons()
+        setupParamRows()
+    }
+
+    /** 参数行 ↔ 隐藏 Spinner 绑定：点击弹出底部弹簧选择面板。 */
+    private fun setupParamRows() {
+        val activity = requireActivity()
+        com.pisces312.streamclip.ui.widget.LcParamPicker.bindSpinner(
+            binding.rowEncoder, binding.spinnerEncoder, activity
+        )
+        com.pisces312.streamclip.ui.widget.LcParamPicker.bindSpinner(
+            binding.rowResolution, binding.spinnerResolution, activity
+        )
+        com.pisces312.streamclip.ui.widget.LcParamPicker.bindSpinner(
+            binding.rowBitrate, binding.spinnerBitrate, activity
+        )
+        com.pisces312.streamclip.ui.widget.LcParamPicker.bindSpinner(
+            binding.rowFrameRate, binding.spinnerFrameRate, activity
+        )
     }
 
     private fun setupEncoders() {
         encoders = NativeVideoCompressor.listAvailableEncoders()
         if (encoders.isEmpty()) {
             binding.btnCompress.isEnabled = false
-            Toast.makeText(requireContext(), getString(R.string.native_no_encoder), Toast.LENGTH_LONG).show()
+            LcToast.show(requireContext(), getString(R.string.no_video_encoder))
             return
         }
         val adapter = ArrayAdapter(
             requireContext(),
             android.R.layout.simple_spinner_dropdown_item,
-            encoders.map { it.displayName(requireContext()) }
+            encoders.map { it.toString() }
         )
         binding.spinnerEncoder.adapter = adapter
         val defaultIndex = encoders.indexOfFirst { it.mimeType == "video/hevc" && it.isHardware }
@@ -103,10 +122,10 @@ class NativeCompressFragment : Fragment() {
         if (originalWidth == 0 || originalHeight == 0) return
         val options = mutableListOf(getString(R.string.resolution_copy))
         val factors = listOf(
-            1.5f to getString(R.string.cfg_scale, "1.5"),
-            2.0f to getString(R.string.cfg_scale, "2.0"),
-            2.25f to getString(R.string.cfg_scale, "2.25"),
-            3.0f to getString(R.string.cfg_scale, "3.0")
+            1.5f to getString(R.string.scale_shrink, "1.5"),
+            2.0f to getString(R.string.scale_shrink, "2.0"),
+            2.25f to getString(R.string.scale_shrink, "2.25"),
+            3.0f to getString(R.string.scale_shrink, "3.0")
         )
         for ((factor, label) in factors) {
             val w = ((originalWidth / factor).toInt() / 2) * 2
@@ -122,7 +141,7 @@ class NativeCompressFragment : Fragment() {
 
     private fun setupBitrateSpinner() {
         bitrateOptions = listOf(
-            0 to getString(R.string.native_bitrate_auto),
+            0 to getString(R.string.bitrate_auto),
             1000 to "1 Mbps",
             2000 to "2 Mbps",
             3000 to "3 Mbps",
@@ -183,7 +202,7 @@ class NativeCompressFragment : Fragment() {
         binding.btnCompress.setOnClickListener {
             val path = videoPath
             if (path == null) {
-                Toast.makeText(requireContext(), getString(R.string.please_select_video), Toast.LENGTH_SHORT).show()
+                LcToast.show(requireContext(), getString(R.string.please_select_video))
                 return@setOnClickListener
             }
             executeCompress(path)
@@ -198,7 +217,7 @@ class NativeCompressFragment : Fragment() {
             binding.cardOutputInfo.visibility = View.GONE
             probeVideoInfo(path)
         } else {
-            Toast.makeText(requireContext(), getString(R.string.cannot_get_path), Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), getString(R.string.cannot_get_path))
         }
     }
 
@@ -226,7 +245,7 @@ class NativeCompressFragment : Fragment() {
                 lines.add("${getString(R.string.info_path)}: $path")
                 lines.add("${getString(R.string.info_size)}: $fileSizeMB")
                 lines.add("${getString(R.string.info_video)}: ${w}x${h} ${String.format("%.1f", frameRate)}fps ${bitrate / 1000}kbps")
-                if (rotation != 0) lines.add("${getString(R.string.info_rotation)}: ${rotation}")
+                if (rotation != 0) lines.add(getString(R.string.info_rotation_value, rotation))
 
                 withContext(Dispatchers.Main) {
                     binding.tvOriginalInfo.text = lines.joinToString("\n")
@@ -235,7 +254,7 @@ class NativeCompressFragment : Fragment() {
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(requireContext(), getString(R.string.cannot_probe_video, e.message), Toast.LENGTH_SHORT).show()
+                    LcToast.show(requireContext(), getString(R.string.cannot_probe_video, e.message))
                 }
             } finally {
                 retriever.release()
@@ -265,7 +284,7 @@ class NativeCompressFragment : Fragment() {
     private fun executeCompress(path: String) {
         val encoder = encoders.getOrNull(binding.spinnerEncoder.selectedItemPosition)
         if (encoder == null) {
-            Toast.makeText(requireContext(), getString(R.string.select_encoder), Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), getString(R.string.select_encoder))
             return
         }
 
@@ -296,7 +315,7 @@ class NativeCompressFragment : Fragment() {
         )
 
         val sourceFile = File(path)
-        val outputDir = SettingsManager.getOutputDir(requireContext(), sourceFile)
+        val outputDir = SettingsManager.getOutputDir(requireContext(), sourceFile, "Compress")
         val outputName = SettingsManager.getOutputFileName(
             requireContext(), sourceFile.name, "compressed_native", "mp4"
         )
@@ -337,11 +356,11 @@ class NativeCompressFragment : Fragment() {
                         getString(R.string.output_video_info)
                     )
                     binding.cardOutputInfo.visibility = View.VISIBLE
-                    Toast.makeText(requireContext(), getString(R.string.compress_complete, outputName), Toast.LENGTH_LONG).show()
+                    LcToast.show(requireContext(), getString(R.string.compress_complete, outputName))
                 } else {
                     val error = result.exceptionOrNull()?.message ?: "unknown"
                     LogCollector.e("NativeCompress", "Compress failed: $error", result.exceptionOrNull() ?: Exception(error))
-                    Toast.makeText(requireContext(), getString(R.string.compress_failed, error), Toast.LENGTH_SHORT).show()
+                    LcToast.show(requireContext(), getString(R.string.compress_failed, error))
                 }
             }
         }

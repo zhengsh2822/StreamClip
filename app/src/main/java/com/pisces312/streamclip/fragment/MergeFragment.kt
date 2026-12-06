@@ -1,6 +1,8 @@
 package com.pisces312.streamclip.fragment
 
 import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.LcAlert
+import com.pisces312.streamclip.ui.LcToast
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -15,6 +17,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import com.pisces312.streamclip.adapter.VideoListAdapter
 import com.pisces312.streamclip.databinding.FragmentMergeBinding
 import com.pisces312.streamclip.model.MediaInfo
@@ -95,10 +98,19 @@ class MergeFragment : Fragment() {
         binding.btnExecute.setOnClickListener {
             executeMerge()
         }
+
+        updateUi()
     }
 
     private fun updateUi() {
-        binding.tvVideoCount.text = getString(R.string.merge_selected_count, videoUris.size)
+        // 队列标题动态显示片段数量；主按钮动态显示片段数量
+        binding.tvQueueTitle.text = getString(R.string.merge_queue_count, videoUris.size)
+        binding.tvVideoCount.text = if (videoUris.isEmpty()) {
+            getString(R.string.merge_queue_empty)
+        } else {
+            getString(R.string.merge_selected_count, videoUris.size)
+        }
+        binding.btnExecute.text = getString(R.string.merge_execute, videoUris.size)
         binding.btnExecute.isEnabled = videoUris.size >= 2
     }
 
@@ -121,21 +133,21 @@ class MergeFragment : Fragment() {
         if (cacheCount > 0) parts.add("${getString(R.string.merge_cached)}: $cacheCount")
         if (cacheCount > 0) {
             binding.tvStatus.text = "⚠️ ${parts.joinToString(", ")}"
-            binding.tvStatus.setTextColor(0xFFFF9800.toInt())
+            binding.tvStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.lc_amber))
         } else {
             binding.tvStatus.text = "✅ ${parts.joinToString(", ")}"
-            binding.tvStatus.setTextColor(0xFF4CAF50.toInt())
+            binding.tvStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.lc_mint))
         }
     }
 
     private fun updateOutputStatus(outputFile: java.io.File) {
         binding.tvStatus.text = getString(R.string.status_output, outputFile.absolutePath)
-        binding.tvStatus.setTextColor(0xFF2196F3.toInt())
+        binding.tvStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.lc_blue))
     }
 
     private fun executeMerge() {
         if (videoUris.size < 2) {
-            Toast.makeText(requireContext(), getString(R.string.select_at_least_2), Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), getString(R.string.select_at_least_2))
             return
         }
 
@@ -153,7 +165,7 @@ class MergeFragment : Fragment() {
                     paths.add(pathResult.path)
                 } else {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(requireContext(), getString(R.string.cannot_read_video), Toast.LENGTH_SHORT).show()
+                        LcToast.show(requireContext(), getString(R.string.cannot_read_video))
                         binding.progressBar.visibility = View.GONE
                         binding.btnExecute.isEnabled = true
                         requireActivity().window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -168,7 +180,7 @@ class MergeFragment : Fragment() {
                 val info = FFmpegService.probeMediaInfo(path)
                 if (info == null) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(requireContext(), getString(R.string.cannot_probe_video, java.io.File(path).name), Toast.LENGTH_SHORT).show()
+                        LcToast.show(requireContext(), getString(R.string.cannot_probe_video, java.io.File(path).name))
                         binding.progressBar.visibility = View.GONE
                         binding.btnExecute.isEnabled = true
                         requireActivity().window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -200,7 +212,7 @@ class MergeFragment : Fragment() {
             }
 
             val firstSourceFile = java.io.File(paths[0])
-            val outputDir = SettingsManager.getOutputDir(requireContext(), firstSourceFile)
+            val outputDir = SettingsManager.getOutputDir(requireContext(), firstSourceFile, "Merge")
             val outputName = SettingsManager.getOutputFileName(
                 requireContext(),
                 firstSourceFile.name,
@@ -220,19 +232,17 @@ class MergeFragment : Fragment() {
                 if (result.success) {
                     FileUtils.scanFile(requireContext(), outputFile)
                     updateOutputStatus(outputFile)
-                    if (isAdded) {
-                        ResultDialogHelper.show(
-                            requireContext(),
-                            getString(R.string.result_success_merge),
-                            outputFile
-                        )
-                    }
+                    ResultDialogHelper.show(
+                        requireContext(),
+                        getString(R.string.result_dialog_title),
+                        outputFile
+                    )
                 } else {
                     val errorMsg = when (result.error) {
                         "MERGE_NEED_2" -> getString(R.string.merge_need_2)
                         else -> result.error ?: getString(R.string.trim_unknown_error)
                     }
-                    Toast.makeText(requireContext(), getString(R.string.failed, errorMsg), Toast.LENGTH_LONG).show()
+                    LcToast.show(requireContext(), getString(R.string.failed, errorMsg))
                 }
             }
         }
@@ -270,11 +280,12 @@ class MergeFragment : Fragment() {
             }
         }
 
-        AlertDialog.Builder(requireContext())
-            .setTitle(getString(R.string.incompatible_params))
-            .setMessage(message)
-            .setPositiveButton(getString(R.string.ok), null)
-            .show()
+        LcAlert.show(
+            context = requireContext(),
+            title = getString(R.string.incompatible_params),
+            message = message,
+            positive = getString(R.string.ok)
+        )
     }
 
     override fun onDestroyView() {

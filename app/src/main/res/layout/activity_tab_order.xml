@@ -1,51 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/gray_800">
+    android:background="@color/lc_canvas">
 
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="@color/gray_700" />
+        android:background="@color/lc_canvas"
+        app:titleTextColor="@color/lc_ink_primary"
+        app:navigationIconTint="@color/lc_ink_primary" />
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="16dp"
-        android:text="@string/tab_order_hint"
-        android:textColor="@color/gray_400"
-        android:textSize="14sp" />
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="10dp"
+        style="@style/Text.Lc.BodySecondary"
+        android:text="@string/tab_order_hint" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:clipToPadding="false" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:padding="16dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="16dp">
 
-        <com.google.android.material.button.MaterialButton
+        <com.pisces312.streamclip.ui.widget.LcSecondaryButton
             android:id="@+id/btnReset"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginEnd="8dp"
-            android:text="@string/reset"
-            style="@style/Widget.Material3.Button.OutlinedButton" />
+            android:text="@string/reset" />
 
-        <com.google.android.material.button.MaterialButton
+        <Space
+            android:layout_width="10dp"
+            android:layout_height="1dp" />
+
+        <com.pisces312.streamclip.ui.widget.LcPrimaryButton
             android:id="@+id/btnSave"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="8dp"
             android:text="@string/save" />
     </LinearLayout>
 

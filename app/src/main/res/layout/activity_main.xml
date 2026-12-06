@@ -1,59 +1,134 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@color/gray_800"
-    android:fitsSystemWindows="true">
+    android:background="@color/lc_canvas">
 
-    <com.google.android.material.tabs.TabLayout
-        android:id="@+id/tabLayout"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/gray_700"
-        app:tabMode="scrollable"
-        app:tabTextColor="@color/white"
-        app:tabSelectedTextColor="@color/purple_500"
-        app:tabIndicatorColor="@color/purple_500"
-        app:tabTextAppearance="@style/TabTextTwoLine"
-        app:tabPaddingStart="20dp"
-        app:tabPaddingEnd="20dp" />
-
+    <!-- ============ 模块页面容器 ============
+         铺满整个窗口（含状态栏区域）：页面内容会从状态栏下方穿过，被上面的悬浮顶栏雾化淡出。
+         顶部避让由各页面的 FloatingHeaderInset 承担，底部避让由 FloatingNavInset 承担。 -->
     <androidx.viewpager2.widget.ViewPager2
         android:id="@+id/viewPager"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_height="match_parent" />
 
+    <!-- ============ 悬浮顶栏（上实下虚）============
+         分两段：
+         1. headerStatusBg —— 状态栏整段用纯色铺满，100% 不透明，保证图标永远可读；
+         2. 渐变区（bg_header_fade）—— 覆盖标题行与顶部 tab，从实到虚，
+            内容滚到 tab 附近时会慢慢"融"出来，全程没有硬边。
+         状态栏高度由 MainActivity#applyHeaderWindowInsets 写到 headerStatusBg。 -->
     <LinearLayout
+        android:id="@+id/headerBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:background="@color/gray_800"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:gravity="center_vertical">
+        android:layout_gravity="top"
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/tvTabIndicator"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:textColor="@color/gray_500"
-            android:textSize="14sp"
-            android:text="1/8" />
+        <!-- 状态栏实底：高度 = 系统状态栏高度 -->
+        <View
+            android:id="@+id/headerStatusBg"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:background="@color/lc_canvas" />
 
-        <TextView
-            android:id="@+id/tvVersion"
-            android:layout_width="wrap_content"
+        <!-- 渐变区：标题行 + 组内 tab -->
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/gray_500"
-            android:textSize="12sp" />
+            android:background="@drawable/bg_header_fade"
+            android:orientation="vertical"
+            android:paddingBottom="10dp">
+
+            <!-- 动态模块标题 +「轻剪辑」徽章 + 主题切换 + 设置入口 -->
+            <LinearLayout
+                android:id="@+id/headerContent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="6dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:id="@+id/tvModuleTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        style="@style/Text.Lc.Title"
+                        android:text="@string/app_name" />
+
+                    <com.pisces312.streamclip.ui.widget.LcBadge
+                        android:id="@+id/badgeApp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="@string/app_badge"
+                        app:lcTone="blue" />
+                </LinearLayout>
+
+                <!-- 深浅色切换：紧跟设置入口左侧 -->
+                <ImageButton
+                    android:id="@+id/btnThemeToggle"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="8dp"
+                    android:padding="9dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_moon"
+                    android:contentDescription="@string/theme_toggle"
+                    android:background="@drawable/bg_lc_icon_button"
+                    app:tint="@color/lc_ink_secondary" />
+
+                <!-- 设置：36dp 圆形纯白按钮（不进导航栏） -->
+                <ImageButton
+                    android:id="@+id/btnQuickSettings"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:padding="9dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_sliders"
+                    android:contentDescription="@string/title_menu"
+                    android:background="@drawable/bg_lc_icon_button"
+                    app:tint="@color/lc_ink_secondary" />
+            </LinearLayout>
+
+            <!-- 组内顶部 tab：与底部导航同一组件。
+                 放在悬浮顶栏内部（而不是组容器里），才能和标题栏一起浮在内容之上；
+                 切换逻辑仍由各 GroupPagerFragment 承担，主界面只做转发。 -->
+            <com.pisces312.streamclip.ui.widget.LcCapsuleNav
+                android:id="@+id/headerTabStrip"
+                android:layout_width="match_parent"
+                android:layout_height="43dp"
+                android:layout_marginStart="15dp"
+                android:layout_marginEnd="15dp"
+                android:layout_marginTop="6dp" />
+        </LinearLayout>
 
     </LinearLayout>
 
-</LinearLayout>
+    <!-- ============ 底部悬浮胶囊导航 ============
+         与顶部 tab 是同一个组件（LcCapsuleNav），同样支持按住拖动。
+
+         marginBottom 的 26dp 只是**首帧兜底**：实际值由 MainActivity#applyNavWindowInsets
+         按系统栏动态设置（手势导航贴近屏幕底、三键导航抬到系统导航栏之上）。
+         内容避让不读这里的数字，由 FloatingNavInset 实测导航位置得出。 -->
+    <com.pisces312.streamclip.ui.widget.LcCapsuleNav
+        android:id="@+id/bottomNav"
+        android:layout_width="match_parent"
+        android:layout_height="60dp"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="26dp" />
+
+</FrameLayout>

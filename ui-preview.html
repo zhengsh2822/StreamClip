@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>轻剪辑 · 2026 架构重构演示</title>
+<style>
+:root{
+  --canvas:#F9F9F9; --card:#FFFFFF; --inset:#EEF2F8;
+  --ink:#0F172A; --ink2:#475569; --muted:#94A3B8;
+  --blue:#2563EB; --sky:#0EA5E9; --mint:#10B981; --amber:#F59E0B;
+  --border:rgba(15,23,42,.07); --border2:rgba(15,23,42,.10);
+  --shadow-card:0 4px 18px rgba(15,23,42,.035);
+  --shadow-cta:0 8px 20px -6px rgba(37,99,235,.42);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  font-family:"MiSans","HarmonyOS Sans SC",-apple-system,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  font-weight:600;
+  background:radial-gradient(120% 100% at 50% 0%,#2c3444 0%,#171c26 60%,#0e1219 100%);
+  display:flex;align-items:center;justify-content:center;gap:40px;
+  min-height:100vh;padding:24px;color:var(--ink);
+}
+
+/* ============ 手机外框 ============ */
+.phone{
+  position:relative;width:382px;height:812px;flex:0 0 auto;
+  background:var(--canvas);border-radius:44px;
+  box-shadow:0 0 0 10px #10141c,0 0 0 11px #2a3242,0 40px 80px -20px rgba(0,0,0,.75),inset 0 0 0 1px rgba(255,255,255,.06);
+  overflow:hidden;display:flex;flex-direction:column;
+}
+/* 灵动岛 */
+.island{
+  position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  width:112px;height:28px;background:#0a0d12;border-radius:16px;z-index:60;
+}
+/* 状态栏 */
+.status{
+  height:52px;flex:0 0 auto;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:0 26px 6px;font-size:13px;font-weight:600;color:var(--ink);z-index:50;
+}
+.status .right{display:flex;align-items:center;gap:5px}
+.status svg{display:block}
+
+/* ============ 顶栏 ============ */
+.header{
+  flex:0 0 auto;padding:6px 20px 10px;display:flex;align-items:flex-start;gap:10px;
+}
+.header .titles{flex:1;min-width:0}
+.title-row{display:flex;align-items:center;gap:8px}
+.title{font-size:22px;font-weight:800;letter-spacing:-.4px;line-height:1.15}
+.badge{
+  font-size:10px;font-weight:800;color:var(--blue);background:rgba(37,99,235,.08);
+  padding:2px 7px;border-radius:999px;letter-spacing:.2px;white-space:nowrap;
+}
+.subtitle{font-size:11.5px;color:var(--muted);margin-top:3px}
+.icon-btn{
+  width:36px;height:36px;flex:0 0 auto;border-radius:50%;background:#fff;
+  border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
+  box-shadow:0 1px 3px rgba(15,23,42,.05);cursor:pointer;transition:transform .15s;
+}
+.icon-btn:active{transform:scale(.94)}
+.icon-btn svg{stroke:var(--ink2)}
+
+/* ============ 顶部可拖 Tab（核心演示） ============ */
+.tabwrap{
+  flex:0 0 auto;padding:0 15px 10px;overflow:visible;
+  transition:height .28s cubic-bezier(.22,1,.36,1),opacity .2s,padding .28s cubic-bezier(.22,1,.36,1);
+}
+.tabwrap.hidden{height:0;padding-bottom:0;opacity:0;overflow:hidden;pointer-events:none}
+.capsule{
+  position:relative;height:43px;border-radius:21.5px;background:#fff;
+  border:1px solid #fff;box-shadow:0 4px 12px rgba(15,23,42,.08);
+  touch-action:none;user-select:none;overflow:hidden;
+}
+.thumb{
+  position:absolute;top:2px;bottom:2px;border-radius:19.5px;
+  background:rgba(174,174,178,.18);left:3px;width:0;
+  will-change:transform,width;
+}
+.labels{position:absolute;inset:0;display:flex}
+.label{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:500;white-space:nowrap;letter-spacing:-.1px;
+  will-change:color;
+}
+
+/* ============ 内容区 ============ */
+.content{
+  flex:1;overflow-y:auto;overflow-x:hidden;padding:0 16px 108px;
+  scrollbar-width:none;overscroll-behavior:contain;
+}
+.content::-webkit-scrollbar{display:none}
+.pane{display:none;animation:paneIn .32s cubic-bezier(.22,1,.36,1)}
+.pane.on{display:block}
+@keyframes paneIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.card{
+  background:var(--card);border-radius:20px;border:1px solid var(--border);
+  box-shadow:var(--shadow-card);padding:16px;margin-bottom:12px;
+}
+.card.tight{padding:14px}
+.card.flush{padding:0;overflow:hidden}
+
+/* 虚线空态 */
+.drop{
+  background:rgba(239,246,255,.55);border:2px dashed rgba(37,99,235,.35);
+  border-radius:20px;padding:22px;display:flex;flex-direction:column;
+  align-items:center;gap:8px;margin-bottom:12px;
+}
+.drop .dot-icon{
+  width:40px;height:40px;border-radius:50%;background:#fff;
+  border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
+  box-shadow:0 1px 3px rgba(15,23,42,.05);
+}
+.drop .t{font-size:13px;font-weight:700;color:var(--ink)}
+.drop .h{font-size:11px;color:var(--muted)}
+.btn-ghost{
+  font-size:12px;font-weight:700;color:var(--blue);background:rgba(37,99,235,.08);
+  border:0;padding:8px 14px;border-radius:9px;cursor:pointer;font-family:inherit;
+}
+
+/* 视频预览卡 */
+.preview-head{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mint);flex:0 0 auto}
+.fname{flex:1;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.preview-box{
+  height:150px;border-radius:12px;background:var(--inset);
+  border:2px dashed rgba(37,99,235,.3);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:8px;
+}
+
+/* 分区标题 */
+.sec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sec-title{font-size:14px;font-weight:800;letter-spacing:-.1px}
+.chip{
+  font-size:11px;font-weight:700;border-radius:8px;padding:3px 9px;
+  background:rgba(37,99,235,.08);color:var(--blue);white-space:nowrap;
+}
+.chip.mint{background:rgba(16,185,129,.10);color:#059669}
+.chip.muted{background:var(--inset);color:var(--ink2)}
+.chip.amber{background:rgba(245,158,11,.12);color:#B45309}
+
+/* 双列时间格 */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cell{background:var(--inset);border-radius:12px;padding:12px}
+.cell .lb{font-size:10.5px;color:var(--muted);font-weight:600}
+.cell .val{font-size:16px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+
+/* 范围滑块 */
+.range{position:relative;height:34px;margin-top:12px}
+.range .track{position:absolute;top:15px;left:0;right:0;height:4px;border-radius:2px;background:var(--inset)}
+.range .fill{position:absolute;top:15px;left:26%;right:36%;height:4px;border-radius:2px;background:var(--blue)}
+.range .h{position:absolute;top:8px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.25),0 0 0 1px var(--border)}
+.range .h.l{left:calc(26% - 9px)} .range .h.r{right:calc(36% - 9px)}
+
+/* 主按钮 */
+.cta{
+  width:100%;height:52px;border:0;border-radius:16px;font-family:inherit;
+  font-size:15px;font-weight:800;letter-spacing:.2px;color:#fff;cursor:pointer;
+  background:linear-gradient(135deg,#2563EB,#0EA5E9);
+  box-shadow:var(--shadow-cta);transition:transform .16s cubic-bezier(.22,1,.36,1);
+  margin-top:4px;display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.cta:active{transform:scale(.972)}
+.btn2{
+  width:100%;height:52px;border-radius:16px;font-family:inherit;font-size:15px;
+  font-weight:700;color:var(--ink);background:#fff;border:1px solid var(--border2);
+  box-shadow:0 2px 8px rgba(15,23,42,.03);cursor:pointer;margin-top:10px;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+
+/* 分段器（内容区里的参数切换） */
+.seg{
+  display:flex;background:var(--inset);border-radius:12px;padding:4px;height:44px;
+  position:relative;margin-bottom:12px;
+}
+.seg .s-thumb{
+  position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);
+  background:#fff;border-radius:10px;box-shadow:0 1px 5px rgba(15,23,42,.09);
+  transition:transform .32s cubic-bezier(.22,1,.36,1);
+}
+.seg .s-item{
+  flex:1;display:flex;align-items:center;justify-content:center;font-size:13px;
+  font-weight:700;color:var(--ink2);position:relative;z-index:1;cursor:pointer;
+  transition:color .2s;
+}
+.seg .s-item.on{color:var(--blue)}
+
+/* 参数行 */
+.rows{background:#fff;border-radius:20px;border:1px solid var(--border);box-shadow:var(--shadow-card);overflow:hidden;margin-bottom:12px}
+.row{
+  display:flex;align-items:center;gap:8px;padding:13px 16px;min-height:48px;
+  cursor:pointer;transition:background .15s;
+}
+.row:active{background:rgba(15,23,42,.02)}
+.row+.row{border-top:1px solid rgba(15,23,42,.055)}
+.row .lb{font-size:13px;font-weight:700;flex:1}
+.row .i{
+  width:16px;height:16px;border-radius:50%;background:var(--inset);color:var(--muted);
+  font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+}
+.row .v{font-size:12px;font-weight:700;color:var(--blue);background:rgba(37,99,235,.08);
+  padding:3px 9px;border-radius:8px;white-space:nowrap}
+.row .chev{stroke:var(--muted);flex:0 0 auto}
+
+/* 队列项 */
+.qitem{display:flex;align-items:center;gap:10px;background:var(--inset);border-radius:12px;padding:11px 12px}
+.qitem+.qitem{margin-top:8px}
+.qnum{width:22px;height:22px;border-radius:7px;background:#fff;border:1px solid var(--border);
+  font-size:11px;font-weight:800;color:var(--blue);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.qitem .qn{flex:1;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qitem .qs{font-size:10.5px;color:var(--muted);white-space:nowrap}
+
+/* 4 格格式 */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.opt{height:40px;border-radius:12px;background:var(--inset);color:var(--ink2);
+  font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  transition:all .18s;border:0;font-family:inherit}
+.opt.on{background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(37,99,235,.28)}
+
+/* 输入框 */
+.input{width:100%;background:var(--inset);border:1px solid var(--border);border-radius:12px;
+  padding:11px 12px;font-family:inherit;font-size:13px;color:var(--ink);outline:none;resize:none}
+.input:focus{border-color:rgba(37,99,235,.4);background:#fff}
+textarea.input{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.55;min-height:86px}
+
+/* 表单 */
+.field{margin-bottom:12px}
+.field .fl{font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:4px}
+
+/* ============ 底部悬浮胶囊导航（与顶部 tab 同一套视觉语言） ============ */
+.bottomnav{
+  position:absolute;left:16px;right:16px;bottom:9px;height:64px;z-index:40;
+  background:#FFFFFF;
+  border:1px solid #FFFFFF;
+  border-radius:32px;
+  box-shadow:0 4px 12px rgba(15,23,42,.10),0 0 0 1px rgba(15,23,42,.045);
+  display:flex;align-items:center;padding:5px;
+}
+.navpill{
+  position:absolute;top:3px;bottom:3px;border-radius:29px;
+  background:rgba(174,174,178,.18);
+  transition:transform .36s cubic-bezier(.34,1.42,.64,1),width .36s cubic-bezier(.34,1.42,.64,1);
+}
+.navitem{
+  flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:5px;position:relative;z-index:1;cursor:pointer;border-radius:21px;
+}
+.navitem svg{stroke:var(--muted);transition:stroke .2s}
+.navitem .nl{font-size:9.5px;font-weight:700;color:var(--muted);transition:color .2s;letter-spacing:.1px}
+.navitem.on svg{stroke:var(--blue)}
+.navitem.on .nl{color:var(--blue)}
+
+/* ============ 侧栏说明 ============ */
+.panel{width:330px;flex:0 0 auto;color:#cbd5e1;font-size:12.5px;line-height:1.72}
+.panel h1{font-size:19px;color:#fff;margin:0 0 6px;font-weight:800;letter-spacing:-.3px}
+.panel .lead{color:#8b9bb4;font-size:11.5px;margin-bottom:18px}
+.panel h2{font-size:11px;color:#7dd3fc;text-transform:uppercase;letter-spacing:1.2px;margin:18px 0 8px;font-weight:800}
+.panel ul{margin:0;padding-left:16px}
+.panel li{margin-bottom:5px}
+.panel code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px;font-size:11px;color:#a5b4fc;font-family:ui-monospace,monospace}
+.state{
+  display:inline-flex;align-items:center;gap:6px;margin-top:14px;background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 12px;font-family:ui-monospace,monospace;
+  font-size:11.5px;color:#a5b4fc;
+}
+.state b{color:#fff;font-weight:700}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:11.5px;margin-top:10px}
+.kv .k{color:#64748b}
+.kv .v{color:#e2e8f0;font-family:ui-monospace,monospace}
+@media (max-width:900px){.panel{display:none}}
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="island"></div>
+  <div class="status">
+    <span>09:22</span>
+    <span class="right">
+      <svg width="17" height="11" viewBox="0 0 17 11" fill="none"><rect x="0" y="7" width="3" height="4" rx="1" fill="#0F172A"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#0F172A"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#0F172A"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#0F172A"/></svg>
+      <svg width="16" height="11" viewBox="0 0 16 11" fill="none"><path d="M8 9.2 5.4 6.6a3.7 3.7 0 0 1 5.2 0L8 9.2Z" fill="#0F172A"/><path d="M8 4.1c1.8 0 3.4.7 4.6 1.9l1.2-1.2A8.4 8.4 0 0 0 8 2.4a8.4 8.4 0 0 0-5.8 2.4l1.2 1.2A6.5 6.5 0 0 1 8 4.1Z" fill="#0F172A" opacity=".35"/></svg>
+      <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".5" y=".5" width="21" height="11" rx="3.2" stroke="#0F172A" stroke-opacity=".35"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#0F172A"/><path d="M23 4.2v3.6a2 2 0 0 0 0-3.6Z" fill="#0F172A" fill-opacity=".4"/></svg>
+    </span>
+  </div>
+
+  <div class="header">
+    <div class="titles">
+      <div class="title-row">
+        <span class="title" id="pageTitle">视频</span>
+        <span class="badge">轻剪辑</span>
+      </div>
+      <div class="subtitle" id="pageSub">关键帧裁剪 · 极速合并 · 智能压缩</div>
+    </div>
+    <button class="icon-btn" title="设置">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round">
+        <path d="M4 7h9M16 7h4M4 15h4M11 15h9"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="15" r="2.5"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="tabwrap" id="tabwrap">
+    <div class="capsule" id="capsule">
+      <div class="thumb" id="thumb"></div>
+      <div class="labels" id="labels"></div>
+    </div>
+  </div>
+
+  <div class="content" id="content"></div>
+
+  <nav class="bottomnav" id="bottomnav">
+    <div class="navpill" id="navpill"></div>
+  </nav>
+</div>
+
+<div class="panel">
+  <h1>轻剪辑 · 架构重构演示</h1>
+  <div class="lead">9 个平铺模块 → 4 大类 + 组内可拖 tab</div>
+
+  <h2>试这几下</h2>
+  <ul>
+    <li><b>顶部 tab 拖动</b>：按住白色胶囊左右拖，滑块跟手、文字颜色连续渐变</li>
+    <li><b>快速甩动</b>：速度 ≥ 1000px/s 会沿方向再进一格</li>
+    <li><b>按住 100ms 不动</b>：锁定并选中该项（轻震动反馈位）</li>
+    <li><b>垂直滑动</b>：判定为取消，滑块回滚到原项</li>
+    <li><b>底部导航</b>：切换 4 大类，顶部 tab 项数随之变化</li>
+    <li><b>命令 / 元数据</b>：单模块，顶部 tab 自动收起</li>
+  </ul>
+
+  <h2>手势状态机</h2>
+  <ul>
+    <li><code>DOWN</code> 锁定 pressedIndex + 起 100ms 计时</li>
+    <li><code>≤10px</code> 微抖不动，不取消长按</li>
+    <li><code>横拖 &gt;10px</code> → DRAG 跟手（带抓取偏移）</li>
+    <li><code>UP·DRAG</code> 吸附最近 + fling 跨项</li>
+    <li><code>纵拖</code> → CANCEL 回滚</li>
+  </ul>
+
+  <h2>物理参数</h2>
+  <div class="kv">
+    <span class="k">spring</span><span class="v">ζ≈0.74 · 过冲 3%</span>
+    <span class="k">slop</span><span class="v">10 px</span>
+    <span class="k">fling</span><span class="v">1000 px/s</span>
+    <span class="k">press</span><span class="v">scale 0.88</span>
+    <span class="k">jelly</span><span class="v">±0.12 · 0.3s 窗口</span>
+  </div>
+
+  <div class="state">相位 <b id="phase">idle</b> · frac <b id="frac">0.00</b></div>
+</div>
+
+<script>
+/* ===================== 数据 ===================== */
+const GROUPS = [
+  {id:'video', title:'视频', sub:'关键帧裁剪 · 极速合并 · 智能压缩',
+   icon:'film', tabs:['无损截取','无损合并','视频压缩']},
+  {id:'audio', title:'音频', sub:'音轨分离 · 码率优化 · 波形编辑',
+   icon:'audio', tabs:['提取音频','音频压缩','音频编辑']},
+  {id:'cmd', title:'命令', sub:'自定义 FFmpeg 参数 · 高级用户',
+   icon:'terminal', tabs:[]},
+  {id:'meta', title:'元数据', sub:'查看与编辑容器元信息',
+   icon:'meta', tabs:[]},
+];
+
+const ICONS = {
+  film:'<path d="M3 4h18v16H3zM7 4v16M17 4v16M3 9h4M17 9h4M3 15h4M17 15h4"/>',
+  audio:'<path d="M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4"/>',
+  terminal:'<path d="M4 17l6-6-6-6M12 19h8"/>',
+  meta:'<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+  scissors:'<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5 20 18M8 16.5 20 6"/>',
+  layers:'<path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"/><path d="m4 12 8 4.5 8-4.5"/><path d="m4 16.5 8 4.5 8-4.5"/>',
+  compress:'<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
+  music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  wave:'<path d="M2 10v4M5 7v10M8 4v16M11 9v6M14 6v12M17 10v4M20 7v10M22 11v2"/>',
+  play:'<path d="M8 5l11 7-11 7V5z"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  chev:'<path d="m9 18 6-6-6-6"/>',
+  video:'<path d="M3 5h18v14H3z"/><path d="m10 9 5 3-5 3V9z"/>',
+  mic:'<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/>',
+  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+};
+function svg(name, size=18, sw=2){
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]||''}</svg>`;
+}
+
+/* ===================== 内容模板 ===================== */
+const PANES = {
+  '无损截取': `
+    <div class="card tight">
+      <div class="preview-head">
+        <span class="dot"></span>
+        <span class="fname">未加载视频</span>
+        <button class="btn-ghost">更换视频</button>
+      </div>
+      <div class="preview-box">
+        <div class="dot-icon">${svg('video',19,1.8)}</div>
+        <div style="font-size:11.5px;color:var(--muted)">点击右上角载入示例视频</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sec-head">
+        <span class="sec-title">截取区间</span>
+        <span class="chip mint">截取时长 12s</span>
+      </div>
+      <div class="range">
+        <div class="track"></div><div class="fill"></div>
+        <div class="h l"></div><div class="h r"></div>
+      </div>
+      <div class="grid2" style="margin-top:14px">
+        <div class="cell"><div class="lb">开始时间</div><div class="val">00:04</div></div>
+        <div class="cell"><div class="lb">结束时间</div><div class="val">00:16</div></div>
+      </div>
+    </div>
+    <button class="cta">${svg('scissors',17,2)} 开始无损截取</button>`,
+
+  '无损合并': `
+    <div class="drop">
+      <div class="dot-icon">${svg('layers',19,1.8)}</div>
+      <div class="t">添加需要合并的视频</div>
+      <div class="h">支持 MP4 · MOV · MKV · 自动对齐音画轨道</div>
+      <button class="btn-ghost" style="margin-top:4px">+ 添加视频</button>
+    </div>
+    <div class="card">
+      <div class="sec-head">
+        <span class="sec-title">待合并队列 (3)</span>
+        <span class="chip muted">预计 128 MB</span>
+      </div>
+      <div class="qitem"><span class="qnum">1</span><span class="qn">VID_20261205_062530.mp4</span><span class="qs">00:12 · 42MB</span></div>
+      <div class="qitem"><span class="qnum">2</span><span class="qn">屏幕录制 2026-12-05.mp4</span><span class="qs">00:08 · 31MB</span></div>
+      <div class="qitem"><span class="qnum">3</span><span class="qn">clip_final.mp4</span><span class="qs">00:05 · 55MB</span></div>
+    </div>
+    <button class="cta">${svg('layers',17,2)} 无损合并 (3 个片段)</button>`,
+
+  '视频压缩': `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+      <div class="card tight" style="margin:0">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div class="dot-icon" style="width:28px;height:28px;border-radius:50%;background:#fff;border:1px solid var(--border);display:flex;align-items:center;justify-content:center">${svg('video',15,1.8)}</div>
+          <span class="chip muted">未选择</span>
+        </div>
+        <div style="font-size:12.5px;font-weight:800;margin-top:8px">选择视频</div>
+        <div style="font-size:10.5px;color:var(--muted)">单文件模式</div>
+      </div>
+      <div class="card tight" style="margin:0">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div class="dot-icon" style="width:28px;height:28px;border-radius:50%;background:#fff;border:1px solid var(--border);display:flex;align-items:center;justify-content:center">${svg('layers',15,1.8)}</div>
+          <span class="chip muted">单文件</span>
+        </div>
+        <div style="font-size:12.5px;font-weight:800;margin-top:8px">批量选择</div>
+        <div style="font-size:10.5px;color:var(--muted)">队列顺次压缩</div>
+      </div>
+    </div>
+    <div class="seg" id="seg">
+      <div class="s-thumb" id="sthumb"></div>
+      <div class="s-item on">硬编码 · 极速省电</div>
+      <div class="s-item">软编码 · 极致画质</div>
+    </div>
+    <div class="rows">
+      <div class="row"><span class="lb">编码器</span><span class="i">i</span><span class="v">H.265 硬件</span>${svg('chev',15,2)}</div>
+      <div class="row"><span class="lb">码率</span><span class="i">i</span><span class="v">2 Mbps</span>${svg('chev',15,2)}</div>
+      <div class="row"><span class="lb">帧率</span><span class="i">i</span><span class="v">保持原帧率</span>${svg('chev',15,2)}</div>
+      <div class="row"><span class="lb">分辨率</span><span class="i">i</span><span class="v">1920×1080</span>${svg('chev',15,2)}</div>
+      <div class="row"><span class="lb">旋转</span><span class="i">i</span><span class="v">保持不变</span>${svg('chev',15,2)}</div>
+      <div class="row"><span class="lb">音频编码</span><span class="i">i</span><span class="v">AAC 复制</span>${svg('chev',15,2)}</div>
+    </div>
+    <button class="cta">${svg('compress',17,2)} 开始压缩 · 预计节省 62%</button>`,
+
+  '提取音频': `
+    <div class="card">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0">
+        <div style="width:48px;height:48px;border-radius:50%;background:#fff;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(15,23,42,.05)">${svg('music',21,1.8)}</div>
+        <div style="font-size:13px;font-weight:800">选择要提取音频的视频</div>
+        <div style="font-size:11px;color:var(--muted);text-align:center">直接分离原始音轨，不进行二次转码损耗</div>
+        <button class="btn-ghost">选择视频</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sec-head">
+        <span class="sec-title">音频轨识别</span>
+        <span class="chip mint">无损直出</span>
+      </div>
+      <div style="font-size:12.5px;color:var(--ink2);margin-top:4px">AAC · 48000Hz · 立体声</div>
+    </div>
+    <div class="card">
+      <div class="sec-head">
+        <span class="sec-title">导出音频格式</span>
+        <span style="font-size:10.5px;color:var(--muted)">推荐 AAC</span>
+      </div>
+      <div class="grid4">
+        <button class="opt on">AAC</button><button class="opt">MP3</button>
+        <button class="opt">FLAC</button><button class="opt">WAV</button>
+      </div>
+    </div>
+    <button class="cta">${svg('music',17,2)} 执行提取 (AAC)</button>`,
+
+  '音频压缩': `
+    <div class="card">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0">
+        <div style="width:48px;height:48px;border-radius:50%;background:#fff;border:1px solid var(--border);display:flex;align-items:center;justify-content:center">${svg('wave',21,1.8)}</div>
+        <div style="font-size:13px;font-weight:800">选择文件</div>
+        <button class="btn-ghost">选择文件</button>
+      </div>
+    </div>
+    <div class="rows">
+      <div class="row"><span class="lb">音频编码</span><span class="i">i</span><span class="v">AAC</span>${svg('chev',15,2)}</div>
+      <div class="row"><span class="lb">音频码率</span><span class="i">i</span><span class="v">128 kbps</span>${svg('chev',15,2)}</div>
+      <div class="row"><span class="lb">采样率</span><span class="i">i</span><span class="v">保持原采样率</span>${svg('chev',15,2)}</div>
+    </div>
+    <button class="cta">${svg('wave',17,2)} 开始音频压缩</button>`,
+
+  '音频编辑': `
+    <div class="card">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0">
+        <div style="width:56px;height:56px;border-radius:50%;background:#fff;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(15,23,42,.05)">${svg('wave',25,1.7)}</div>
+        <div style="font-size:17px;font-weight:800;letter-spacing:-.3px">音频编辑器</div>
+        <div style="font-size:11.5px;color:var(--muted)">裁剪、导出、格式转换</div>
+      </div>
+    </div>
+    <div class="rows">
+      <div class="row"><span class="lb">解码模式</span><span class="i">i</span><span class="v">快速解码</span>${svg('chev',15,2)}</div>
+    </div>
+    <button class="cta">${svg('music',17,2)} 选择音频文件</button>
+    <button class="btn2">${svg('mic',17,2)} 录音</button>`,
+
+  '命令': `
+    <div class="card tight" style="padding:0">
+      <div class="row"><span class="lb">命令类型</span><span class="v">FFmpeg</span>${svg('chev',15,2)}</div>
+    </div>
+    <div style="font-size:10.5px;font-weight:800;color:var(--muted);margin:4px 4px 8px;letter-spacing:.4px">FFMPEG 参数</div>
+    <div class="card tight">
+      <textarea class="input" readonly>-i /sdcard/input.mp4 -c:v libx264 -crf 23 -c:a copy /sdcard/output.mp4</textarea>
+    </div>
+    <button class="cta">${svg('terminal',17,2)} 执行命令</button>`,
+
+  '元数据': `
+    <div class="card tight">
+      <div class="sec-head" style="margin-bottom:10px"><span class="sec-title">元数据</span></div>
+      <div class="field" style="margin-bottom:10px">
+        <input class="input" placeholder="选择要编辑元数据的视频" readonly>
+      </div>
+      <button class="btn-ghost">选择视频</button>
+    </div>
+    <div style="font-size:10.5px;font-weight:800;color:var(--muted);margin:4px 4px 8px;letter-spacing:.4px">可编辑字段</div>
+    <div class="card tight">
+      <div class="field"><div class="fl">标题</div><input class="input" placeholder="视频标题"></div>
+      <div class="field"><div class="fl">作者</div><input class="input" placeholder="作者/创作者"></div>
+      <div class="field" style="margin-bottom:0"><div class="fl">创建时间</div><input class="input" placeholder="YYYY-MM-DDTHH:MM:SS"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <button class="btn2" style="margin:0">恢复默认</button>
+      <button class="cta" style="margin:0">保存</button>
+    </div>`,
+};
+
+/* ===================== 物理常量（照搬 Flutter 方案） ===================== */
+const SPRING_K = 300;          // 刚度
+const ZETA = 0.74;             // 阻尼比
+const SPRING_C = 2 * ZETA * Math.sqrt(SPRING_K); // 阻尼系数 ≈ 25.6
+const LONG_PRESS_MS = 100;
+const TOUCH_SLOP = 10;
+const FLING_V = 1000;
+const VEL_WINDOW = 0.12;
+const PRESS_SCALE = 0.12;      // 按下缩到 0.88
+const JELLY_MAX = 0.12;
+const JELLY_SENS = 0.00007;
+const JELLY_WINDOW = 0.3;
+const PAD = 3;
+
+const ACTIVE = [37,99,235,1];
+const INACTIVE = [60,60,67,.68];
+const lerpColor = (a,b,t) =>
+  `rgba(${Math.round(a[0]+(b[0]-a[0])*t)},${Math.round(a[1]+(b[1]-a[1])*t)},${Math.round(a[2]+(b[2]-a[2])*t)},${(a[3]+(b[3]-a[3])*t).toFixed(3)})`;
+
+/* ===================== 状态 ===================== */
+let groupIdx = 0;
+let tabIdx = 0;
+
+const $ = id => document.getElementById(id);
+const capsule = $('capsule'), thumb = $('thumb'), labelsEl = $('labels');
+const tabwrap = $('tabwrap'), content = $('content'), bottomnav = $('bottomnav'), navpill = $('navpill');
+
+/* ---------- TabStrip 实例（每组重建） ---------- */
+let strip = null;
+
+function createStrip(tabs) {
+  labelsEl.innerHTML = tabs.map(()=>'<div class="label"></div>').join('');
+  const els = [...labelsEl.children];
+  const n = tabs.length;
+
+  const st = {
+    n, els,
+    pos: tabIdx,          // 弹簧位置 frac
+    vel: 0, target: tabIdx,
+    active: false,
+    dragging: false,
+    dragFollow: tabIdx, dragTarget: tabIdx, grabOffset: 0,
+    pressDown: false, pressStrength: 0,
+    phase: 'idle',
+    downX: 0, downY: 0, pressedIdx: 0,
+    longTimer: null,
+    samples: [],          // [{x,t}]
+    hist: [],             // [{x,t}] 果冻采样
+    dev: 0,
+    ticker: null, last: 0,
+    W: 0, tabW: 0,
+    pressStartFrac: 0,
+  };
+  return st;
+}
+
+function layoutStrip() {
+  if (!strip) return;
+  const W = capsule.clientWidth;
+  strip.W = W;
+  strip.tabW = W / strip.n;
+  const tw = strip.tabW - PAD * 2;
+  thumb.style.width = tw + 'px';
+  drawStrip(0);
+}
+
+function drawStrip() {
+  if (!strip) return;
+  const { n, tabW, active, dragging, pos, dragFollow, pressStrength, dev } = strip;
+  const frac = dragging ? dragFollow : pos;
+  const left = PAD + frac * tabW;
+
+  // 果冻变形 + 按压缩小
+  const sx = (1 + dev).toFixed(4);
+  const sy = (1 - dev).toFixed(4);
+  const press = 1 - PRESS_SCALE * pressStrength;
+  thumb.style.transform = `translateX(${left}px) scale(${(sx*press).toFixed(4)}, ${(sy*press).toFixed(4)})`;
+
+  // 文字颜色按距离连续插值
+  for (let i = 0; i < n; i++) {
+    const d = Math.min(Math.abs(frac - i), 1);
+    strip.els[i].style.color = lerpColor(ACTIVE, INACTIVE, d);
+    strip.els[i].textContent = GROUPS[groupIdx].tabs[i];
+  }
+
+  $('phase').textContent = strip.phase;
+  $('frac').textContent = frac.toFixed(2);
+}
+
+function advanceTab(next, from) {
+  strip.target = next;
+  strip.active = true;
+  strip.vel = 0;
+  if (from !== undefined) { strip.pos = from; strip.dragging = false; }
+  startTicker();
+}
+
+function startTicker() {
+  if (strip.ticker) return;
+  strip.last = 0;
+  strip.ticker = requestAnimationFrame(tick);
+}
+
+function tick(ts) {
+  if (!strip) { return; }
+  const g = strip;
+  const dt = g.last ? Math.min((ts - g.last) / 1000, 1/30) : 1/60;
+  g.last = ts;
+
+  // 1) 弹簧（子步进，模拟 240Hz 精度）
+  if (g.active) {
+    let t = dt, px = g.pos, pv = g.vel;
+    const sub = 1/240;
+    while (t > 0) {
+      const step = Math.min(sub, t);
+      const a = -SPRING_K * (px - g.target) - SPRING_C * pv;
+      pv += a * step; px += pv * step; t -= step;
+    }
+    g.pos = px; g.vel = pv;
+    if (Math.abs(g.pos - g.target) < 0.003 && Math.abs(g.vel) < 0.05) {
+      g.pos = g.target; g.vel = 0; g.active = false;
+    }
+  }
+
+  // 2) 按压恢复
+  const pt = g.pressDown ? 1 : 0;
+  const pTau = .045;
+  g.pressStrength += (pt - g.pressStrength) * (1 - Math.exp(-dt / pTau));
+
+  // 3) 拖动跟手
+  if (g.dragging) {
+    const tau = .02;
+    g.dragFollow += (g.dragTarget - g.dragFollow) * (1 - Math.exp(-dt / tau));
+  }
+
+  // 4) 果冻：采样滑块位置 → 平均加速度 → 变形
+  const frac = g.dragging ? g.dragFollow : g.pos;
+  const sx = PAD + frac * g.tabW;
+  g.hist.push({ x: sx, t: ts / 1000 });
+  const cutoff = ts / 1000 - JELLY_WINDOW;
+  while (g.hist.length && g.hist[0].t < cutoff) g.hist.shift();
+  let raw = 0;
+  if (g.hist.length >= 3) {
+    let total = 0, cnt = 0;
+    let prevV = null, prevT = null;
+    for (let i = 1; i < g.hist.length; i++) {
+      const d = g.hist[i].t - g.hist[i-1].t;
+      if (d <= 0) continue;
+      const v = (g.hist[i].x - g.hist[i-1].x) / d;
+      const midT = (g.hist[i].t + g.hist[i-1].t) / 2;
+      if (prevV !== null) {
+        const dd = midT - prevT;
+        if (dd > 0) { total += (v - prevV) / dd; cnt++; }
+      }
+      prevV = v; prevT = midT;
+    }
+    if (cnt) raw = Math.max(-JELLY_MAX, Math.min(JELLY_MAX, (total / cnt) * JELLY_SENS));
+  }
+  const ease = Math.min(dt / .18, 1);
+  g.dev += (raw - g.dev) * ease;
+
+  drawStrip();
+
+  // 5) 全部静止则停
+  const pressDone = g.pressStrength < .001 && !g.pressDown;
+  const jellyDone = Math.abs(g.dev) < .0005;
+  if (!g.active && !g.dragging && pressDone && jellyDone) {
+    g.pressStrength = 0; g.dev = 0; g.hist.length = 0;
+    g.ticker = null;
+    return;
+  }
+  g.ticker = requestAnimationFrame(tick);
+}
+
+function resetGesture() {
+  clearTimeout(strip.longTimer);
+  strip.longTimer = null;
+  strip.phase = 'idle';
+  strip.dragging = false;
+  strip.pressDown = false;
+  strip.samples.length = 0;
+}
+
+function releaseVelocity() {
+  const s = strip.samples;
+  if (s.length < 2) return 0;
+  const dt = s[s.length-1].t - s[0].t;
+  if (dt <= 0) return 0;
+  return (s[s.length-1].x - s[0].x) / dt;
+}
+
+function selectTab(idx, from) {
+  if (idx < 0 || idx >= strip.n) return;
+  const changed = idx !== tabIdx;
+  tabIdx = idx;
+  advanceTab(idx, from);
+  if (changed) renderPane();
+}
+
+/* ---------- 指针事件（状态机） ---------- */
+function bindStrip() {
+  const down = e => {
+    resetGesture();
+    strip.phase = 'down';
+    const r = capsule.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    strip.downX = x; strip.downY = y;
+    strip.pressedIdx = Math.min(strip.n - 1, Math.max(0, Math.floor(x / (strip.W / strip.n))));
+    strip.pressDown = true;
+    strip.samples = [{ x, t: performance.now()/1000 }];
+    strip.longTimer = setTimeout(() => {
+      if (strip.phase !== 'down') return;
+      strip.phase = 'longpress';
+      if (navigator.vibrate) navigator.vibrate(8);
+      selectTab(strip.pressedIdx);
+      drawStrip();
+    }, LONG_PRESS_MS);
+    startTicker();
+    drawStrip();
+  };
+
+  const move = e => {
+    if (strip.phase === 'idle') return;
+    const r = capsule.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const dx = x - strip.downX, dy = y - strip.downY;
+    strip.samples.push({ x, t: performance.now()/1000 });
+    const cut = performance.now()/1000 - VEL_WINDOW;
+    strip.samples = strip.samples.filter(s => s.t >= cut);
+
+    if (strip.phase === 'down') {
+      if (Math.abs(dx) > TOUCH_SLOP || Math.abs(dy) > TOUCH_SLOP) {
+        if (Math.abs(dy) > Math.abs(dx)) { cancelGesture(); return; }
+        enterDrag(x);
+      }
+    } else if (strip.phase === 'longpress') {
+      if (Math.abs(dx) > TOUCH_SLOP) enterDrag(x, true);
+    } else if (strip.phase === 'drag') {
+      applyFinger(x);
+    }
+  };
+
+  const up = e => {
+    if (strip.phase === 'idle') return;
+    const vx = releaseVelocity();
+    if (strip.phase === 'longpress') {
+      selectTab(strip.pressedIdx);
+    } else if (strip.phase === 'drag') {
+      const from = strip.dragFollow;
+      let next = Math.round(from);
+      if (Math.abs(vx) >= FLING_V) next += vx > 0 ? 1 : -1;
+      next = Math.min(strip.n - 1, Math.max(0, next));
+      selectTab(next, from);
+    } else if (strip.phase === 'down') {
+      selectTab(strip.pressedIdx);
+    }
+    resetGesture();
+    drawStrip();
+  };
+
+  capsule.addEventListener('pointerdown', down);
+  capsule.addEventListener('pointermove', move);
+  capsule.addEventListener('pointerup', up);
+  capsule.addEventListener('pointercancel', () => { cancelGesture(); });
+  capsule.addEventListener('pointerleave', e => { if (strip.phase !== 'idle') up(e); });
+}
+
+function enterDrag(x, fromLock) {
+  clearTimeout(strip.longTimer);
+  strip.longTimer = null;
+  strip.phase = 'drag';
+  strip.dragging = true;
+  strip.active = false;
+  strip.vel = 0;
+  strip.dragFollow = strip.pos;
+  strip.grabOffset = strip.dragFollow - ((x - PAD) / strip.tabW);
+  strip.dragTarget = strip.dragFollow;
+  startTicker();
+}
+
+function applyFinger(x) {
+  const f = (x - PAD) / strip.tabW + strip.grabOffset;
+  strip.dragTarget = Math.min(strip.n - 1, Math.max(0, f));
+}
+
+function cancelGesture() {
+  const from = strip.dragging ? strip.dragFollow : strip.pos;
+  resetGesture();
+  strip.pos = from;
+  advanceTab(tabIdx);
+  drawStrip();
+}
+
+/* ===================== 底部导航 ===================== */
+function buildNav() {
+  bottomnav.querySelectorAll('.navitem').forEach(e => e.remove());
+  GROUPS.forEach((g, i) => {
+    const el = document.createElement('div');
+    el.className = 'navitem' + (i === groupIdx ? ' on' : '');
+    el.innerHTML = svg(g.icon, 21, 1.9) + `<span class="nl">${g.title}</span>`;
+    el.onclick = () => switchGroup(i);
+    bottomnav.appendChild(el);
+  });
+  layoutNav();
+}
+
+function layoutNav() {
+  const items = [...bottomnav.querySelectorAll('.navitem')];
+  if (!items.length) return;
+  const w = items[0].offsetWidth;
+  navpill.style.width = (w - 2) + 'px';
+  navpill.style.transform = `translateX(${items[groupIdx].offsetLeft - 3 + 1}px)`;
+  items.forEach((el, i) => el.classList.toggle('on', i === groupIdx));
+}
+
+/* ===================== 切换 ===================== */
+function switchGroup(i) {
+  if (i === groupIdx) return;
+  groupIdx = i;
+  tabIdx = 0;
+  const g = GROUPS[i];
+  $('pageTitle').textContent = g.title;
+  $('pageSub').textContent = g.sub;
+
+  if (g.tabs.length === 0) {
+    tabwrap.classList.add('hidden');
+    strip = null;
+    renderPane();
+  } else {
+    tabwrap.classList.remove('hidden');
+    strip = createStrip(g.tabs);
+    setTimeout(() => { layoutStrip(); bindStripOnce(); }, 300);
+    renderPane();
+  }
+  layoutNav();
+  content.scrollTop = 0;
+}
+
+let stripBound = false;
+function bindStripOnce() {
+  if (stripBound) return;
+  stripBound = true;
+  bindStrip();
+}
+
+function renderPane() {
+  const g = GROUPS[groupIdx];
+  const key = g.tabs.length ? g.tabs[tabIdx] : g.title;
+  content.innerHTML = `<div class="pane on">${PANES[key] || '<div class="card">内容占位</div>'}</div>`;
+  bindSeg();
+}
+
+function bindSeg() {
+  const seg = content.querySelector('#seg');
+  if (!seg) return;
+  const thumbSeg = seg.querySelector('#sthumb');
+  const items = [...seg.querySelectorAll('.s-item')];
+  items.forEach((it, i) => {
+    it.onclick = () => {
+      items.forEach((x, j) => x.classList.toggle('on', i === j));
+      thumbSeg.style.transform = i === 0 ? 'translateX(0)' : `translateX(${seg.clientWidth / 2}px)`;
+    };
+  });
+}
+
+/* ===================== 启动 ===================== */
+buildNav();
+strip = createStrip(GROUPS[0].tabs);
+renderPane();
+requestAnimationFrame(() => { layoutStrip(); bindStrip(); });
+
+window.addEventListener('resize', () => { layoutStrip(); layoutNav(); });
+</script>
+</body>
+</html>

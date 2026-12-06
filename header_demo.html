@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>顶部沉浸悬浮 · 四种理解对照</title>
+<style>
+  /* ========== 主题变量 ========== */
+  :root{
+    --canvas:#F4F4F4;
+    --canvas-0:rgba(244,244,244,0);
+    --canvas-52:rgba(244,244,244,.52);
+    --canvas-66:rgba(244,244,244,.66);
+    --canvas-90:rgba(244,244,244,.90);
+    --card:#F7F7F7;
+    --card-border:#FFFFFF;
+    --inset:#FFFFFF;
+    --ink:#0F172A;
+    --sub:#5B6472;
+    --muted:#8A93A3;
+    --blue:#2D6CFF;
+    --blue-soft:#E8F0FF;
+    --line:#E4E7EB;
+    --nav:#FFFFFF;
+    --nav-alpha:rgba(255,255,255,.92);
+    --page:#EDEFF2;
+    --page-ink:#0F172A;
+    --page-sub:#5B6472;
+    --panel:#FFFFFF;
+    --panel-line:#E3E7EC;
+    --tag-bg:#DDE3EA;
+    --tag-ink:#3B4757;
+    --icon-btn-bg:rgba(255,255,255,.9);
+    --icon-btn-line:rgba(15,23,42,.05);
+    --shadow-soft:rgba(15,23,42,.13);
+    --shadow-hard:rgba(15,23,42,.06);
+    --cover-a:#2B5876;
+    --cover-b:#4E4376;
+    --cover-c:#B06AB3;
+    --cover2-a:#1D976C;
+    --cover2-b:#0F6E5A;
+    --cover2-c:#2C5364;
+    color-scheme: light;
+  }
+  [data-theme="dark"]{
+    --canvas:#0F1115;
+    --canvas-0:rgba(15,17,21,0);
+    --canvas-52:rgba(15,17,21,.52);
+    --canvas-66:rgba(15,17,21,.66);
+    --canvas-90:rgba(15,17,21,.90);
+    --card:#1A1D23;
+    --card-border:#24282F;
+    --inset:#23262E;
+    --ink:#F1F5F9;
+    --sub:#AEB6C2;
+    --muted:#697180;
+    --blue:#3B82F6;
+    --blue-soft:#182234;
+    --line:#2A2E36;
+    --nav:#1B2029;
+    --nav-alpha:rgba(27,32,41,.94);
+    --page:#08090C;
+    --page-ink:#F1F5F9;
+    --page-sub:#9AA3B2;
+    --panel:#14171C;
+    --panel-line:#24282F;
+    --tag-bg:#23262E;
+    --tag-ink:#AEB6C2;
+    --icon-btn-bg:rgba(30,36,45,.9);
+    --icon-btn-line:rgba(255,255,255,.06);
+    --shadow-soft:rgba(0,0,0,.55);
+    --shadow-hard:rgba(0,0,0,.35);
+    --cover-a:#1E3A52;
+    --cover-b:#382F55;
+    --cover-c:#7A4A7D;
+    --cover2-a:#14654A;
+    --cover2-b:#0B4A3D;
+    --cover2-c:#1D3945;
+    color-scheme: dark;
+  }
+
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{
+    background:var(--page);
+    color:var(--page-ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    padding:28px 20px 60px;
+    transition:background .3s ease,color .3s ease;
+  }
+  .page-head{max-width:1560px;margin:0 auto 26px}
+  .page-head h1{font-size:22px;margin:0 0 8px;letter-spacing:-.3px}
+  .page-head p{margin:0;color:var(--page-sub);font-size:13.5px;line-height:1.7}
+  .page-head b{color:var(--page-ink)}
+
+  .grid{
+    max-width:1560px;margin:0 auto;
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(340px,1fr));
+    gap:26px;
+  }
+  .col{display:flex;flex-direction:column;gap:12px}
+  .col-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{
+    font-size:11px;font-weight:700;letter-spacing:.4px;
+    padding:3px 8px;border-radius:999px;background:var(--tag-bg);color:var(--tag-ink);
+  }
+  .tag.mine{background:#FFE3D6;color:#B4471B}
+  .tag.pick{background:var(--blue-soft);color:var(--blue)}
+  .col-head h2{font-size:15px;margin:0;font-weight:700}
+
+  /* 手机外壳 */
+  .phone{
+    width:100%;max-width:360px;height:720px;
+    background:var(--nav);border-radius:34px;
+    box-shadow:0 10px 30px var(--shadow-soft),0 2px 6px var(--shadow-hard);
+    padding:10px;position:relative;
+    transition:background .3s ease;
+  }
+  .screen{
+    position:relative;width:100%;height:100%;
+    border-radius:26px;overflow:hidden;background:var(--canvas);
+    transition:background .3s ease;
+  }
+  .scroll{
+    position:absolute;inset:0;
+    overflow-y:auto;overflow-x:hidden;
+    padding:136px 14px 120px;
+    scrollbar-width:none;
+  }
+  .scroll::-webkit-scrollbar{display:none}
+
+  /* 顶部悬浮层 */
+  .header{
+    position:absolute;left:0;right:0;top:0;
+    padding:0 14px 10px;z-index:5;
+    transition:background .18s ease;
+  }
+  .statusbar{
+    height:38px;display:flex;align-items:center;justify-content:space-between;
+    font-size:11.5px;font-weight:600;color:var(--ink);padding:0 4px;
+  }
+  .statusbar .icons{display:flex;gap:5px;align-items:center;opacity:.85}
+  .dot{width:14px;height:9px;border-radius:2px;background:currentColor;opacity:.5}
+  .titlebar{display:flex;align-items:center;gap:8px;height:44px}
+  .titlebar h3{margin:0;font-size:24px;font-weight:700;letter-spacing:-.5px;color:var(--ink)}
+  .badge{
+    font-size:11px;font-weight:700;color:var(--blue);
+    background:var(--blue-soft);padding:2px 7px;border-radius:999px;
+  }
+  .spacer{flex:1}
+
+  /* ========== 图标按钮：弹簧按压 ========== */
+  .icon-btn{
+    width:30px;height:30px;border-radius:50%;
+    background:var(--icon-btn-bg);
+    border:1px solid var(--icon-btn-line);
+    display:flex;align-items:center;justify-content:center;
+    font-size:13px;color:var(--sub);
+    cursor:pointer;user-select:none;
+    padding:0;font-family:inherit;line-height:1;
+    transform-origin:50% 50%;
+    will-change:transform;
+    transition:transform .09s cubic-bezier(.2,.9,.3,1),
+               background .2s ease, box-shadow .2s ease;
+    box-shadow:0 1px 2px var(--shadow-hard);
+  }
+  .icon-btn:hover{box-shadow:0 2px 6px var(--shadow-hard)}
+  /* 按下：立即缩到 0.86，并轻微下沉 */
+  .icon-btn.is-pressing{
+    transform:scale(.86);
+    box-shadow:0 0 0 var(--shadow-hard);
+    background:var(--canvas-90);
+  }
+  .icon-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+  .tabs{
+    margin-top:6px;height:38px;border-radius:999px;
+    background:var(--nav-alpha);
+    border:1px solid var(--icon-btn-line);
+    display:flex;align-items:center;padding:3px;gap:2px;
+    box-shadow:0 2px 8px var(--shadow-hard);
+    transition:background .3s ease;
+  }
+  .tab{
+    flex:1;text-align:center;font-size:12.5px;font-weight:600;color:var(--sub);
+    line-height:28px;border-radius:999px;
+    transition:background .25s ease,color .25s ease;
+  }
+  .tab.on{background:var(--blue);color:#fff;box-shadow:0 2px 6px rgba(45,108,255,.3)}
+
+  /* 内容 */
+  .cover{
+    height:150px;border-radius:16px;margin-bottom:12px;
+    display:flex;align-items:flex-end;padding:14px;
+    color:#fff;font-size:12px;font-weight:600;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);
+    letter-spacing:.2px;
+    transition:background .3s ease;
+  }
+  .cover.c1{background:linear-gradient(135deg,var(--cover-a) 0%,var(--cover-b) 46%,var(--cover-c) 100%)}
+  .cover.c2{background:linear-gradient(135deg,var(--cover2-a),var(--cover2-b) 60%,var(--cover2-c))}
+  .card{
+    background:var(--card);border:1px solid var(--card-border);border-radius:14px;
+    padding:4px 14px;margin-bottom:10px;
+    box-shadow:0 1px 3px var(--shadow-hard);
+    transition:background .3s ease,border-color .3s ease;
+  }
+  .row{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:13px 0;border-bottom:1px solid var(--line);font-size:13px;
+    transition:border-color .3s ease;
+  }
+  .row:last-child{border-bottom:none}
+  .row .k{font-weight:600;color:var(--ink)}
+  .row .v{color:var(--blue);font-size:12px;font-weight:600}
+  .row .arrow{color:var(--muted);font-size:14px;margin-left:8px}
+  .textarea{
+    height:120px;border-radius:14px;background:var(--card);
+    border:1px solid var(--card-border);margin-bottom:10px;
+    display:flex;align-items:flex-start;padding:14px;
+    font-size:12.5px;color:var(--muted);line-height:1.7;
+    transition:background .3s ease,border-color .3s ease;
+  }
+
+  /* ---------- A：完全不透明 + 底部淡出 ---------- */
+  .mode-a .header{
+    background:linear-gradient(to bottom,
+      var(--canvas) 0,
+      var(--canvas) calc(100% - 26px),
+      var(--canvas-0) 100%);
+  }
+  /* ---------- B：整体半透明雾面 ---------- */
+  .mode-b .header{
+    background:var(--canvas-66);
+    -webkit-backdrop-filter:blur(14px) saturate(140%);
+    backdrop-filter:blur(14px) saturate(140%);
+  }
+  /* ---------- C：状态栏全实，往下渐变 ---------- */
+  .mode-c .header{
+    background:linear-gradient(to bottom,
+      var(--canvas) 0px,
+      var(--canvas) 40px,
+      var(--canvas-90) 62px,
+      var(--canvas-52) 96px,
+      var(--canvas-0) 134px);
+  }
+  /* ---------- D：静止全透明，滚动后浮现 ---------- */
+  .mode-d .header{ background:var(--canvas-0); }
+  .mode-d.scrolled .header{
+    background:var(--canvas-90);
+    -webkit-backdrop-filter:blur(16px) saturate(140%);
+    backdrop-filter:blur(16px) saturate(140%);
+    box-shadow:0 1px 0 var(--line);
+  }
+
+  .desc{font-size:12.5px;color:var(--page-sub);line-height:1.75;margin:0}
+  .desc b{color:var(--page-ink)}
+  .desc .no{color:#C0392B}
+
+  .hint{
+    max-width:1560px;margin:34px auto 0;padding:18px 20px;
+    background:var(--panel);border-radius:14px;border:1px solid var(--panel-line);
+    font-size:13px;color:var(--page-sub);line-height:1.8;
+    transition:background .3s ease,border-color .3s ease;
+  }
+  .hint b{color:var(--page-ink)}
+  .hint ol{margin:8px 0 0;padding-left:20px}
+  .hint li{margin:4px 0}
+
+  /* ========== 主题切换：全屏圆形扩散 ========== */
+  /* 关闭默认的交叉淡出，改由 JS 用 clip-path 控制揭示过程 */
+  ::view-transition-old(root),
+  ::view-transition-new(root){
+    animation:none;
+    mix-blend-mode:normal;
+  }
+  ::view-transition-old(root){ z-index:1 }
+  ::view-transition-new(root){ z-index:2 }
+
+  /* 不支持 View Transitions 时的降级层 */
+  .theme-ripple{
+    position:fixed;inset:0;z-index:2147483647;pointer-events:none;
+    will-change:clip-path;
+  }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>顶部沉浸悬浮 · 四种理解对照</h1>
+  <p>每个屏幕都可以<b>按住内容往上滚</b>。滚起来才看得出差别：内容会不会从顶部 tab 背后穿过去、穿过去之后是被挡住还是能透出来。<br>
+     右上角的 <b>☾ / ☀</b> 可以切主题，会从按钮位置圆形扩散到整页。</p>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="hint">
+  <b>最终采用 C：</b>状态栏整段 100% 不透明（图标永远可读），从标题行开始逐级变淡，tab 下沿完全透明。
+  <ol>
+    <li><b>A</b> 全程不透明，只在底部收口 26px —— 之前实现过，内容进不来，已弃用。</li>
+    <li><b>B</b> 整块均匀半透明 + 模糊，iOS 导航栏观感。</li>
+    <li><b>C</b> 上实下虚的连续渐变，没有硬边（当前 App 采用）。</li>
+    <li><b>D</b> 滚动联动：静止时全透明，滚动后背景浮现。</li>
+  </ol>
+</div>
+
+<script>
+/* ============ 设备配置 ============ */
+const DEVICES = [
+  {
+    mode:'a', tag:'已弃用', tagClass:'mine',
+    title:'A · 完全不透明 + 底部淡出',
+    desc:'顶栏底色<b>从头到尾不透明</b>，只在最底留 26px 渐变收口。内容滚到 tab 底下就被<span class="no">完全吃掉</span>，看不到任何东西。'
+  },
+  {
+    mode:'b', tag:'参考', tagClass:'',
+    title:'B · 整体半透明雾面',
+    desc:'整块顶栏<b>均匀半透明 + 模糊</b>，内容在背后变成一团柔和的色影。tab 和标题始终清晰。'
+  },
+  {
+    mode:'c', tag:'最终采用', tagClass:'pick',
+    title:'C · 状态栏全实，往下渐变',
+    desc:'状态栏整段 <b>100% 不透明</b>（图标永远可读）；从标题行开始逐级变淡，tab 区域半透，tab 下沿完全透明。内容滚上来时会在 tab 附近慢慢"融"出来。'
+  },
+  {
+    mode:'d', tag:'参考', tagClass:'',
+    title:'D · 静止全透明，滚动后浮现',
+    desc:'刚打开时顶栏<b>完全透明</b>，内容一览无余；一往下滚，背景和模糊才慢慢浮现，tab 才"站"出来。'
+  }
+];
+
+/* 手机内部的内容（4 个屏共用，避免重复） */
+function screenInner(){
+  return `
+    <div class="scroll">
+      <div class="cover c1">VID_20261206_094703_HDR10PLUS.mp4</div>
+      <div class="card">
+        <div class="row"><span class="k">编码器</span><span><span class="v">H.265 硬件</span> <span class="arrow">›</span></span></div>
+        <div class="row"><span class="k">码率</span><span><span class="v">2 Mbps</span> <span class="arrow">›</span></span></div>
+        <div class="row"><span class="k">帧率</span><span><span class="v">原始</span> <span class="arrow">›</span></span></div>
+        <div class="row"><span class="k">分辨率</span><span><span class="v">复制</span> <span class="arrow">›</span></span></div>
+      </div>
+      <div class="textarea">输入视频信息<br>路径 /storage/emulated/0/Download/MiShare/VID_20261206_094703_HDR10PLUS.mp4<br>大小 958.1 MB<br>视频 hevc 1920x1080</div>
+      <div class="card">
+        <div class="row"><span class="k">色彩空间</span><span class="v">bt2020nc</span></div>
+        <div class="row"><span class="k">色域</span><span class="v">bt2020</span></div>
+        <div class="row"><span class="k">传输</span><span class="v">smpte2084</span></div>
+      </div>
+      <div class="cover c2">另一段视频封面</div>
+      <div class="card">
+        <div class="row"><span class="k">标题</span><span class="v">视频标题</span></div>
+        <div class="row"><span class="k">作者</span><span class="v">作者/创作者</span></div>
+      </div>
+    </div>
+    <div class="header">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="icons"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span>
+      </div>
+      <div class="titlebar">
+        <h3>视频</h3><span class="badge">轻剪辑</span>
+        <span class="spacer"></span>
+        <button type="button" class="icon-btn" data-action="theme" aria-label="切换深浅色">☾</button>
+        <button type="button" class="icon-btn" data-action="settings" aria-label="设置">⚙</button>
+      </div>
+      <div class="tabs">
+        <div class="tab">无损截取</div>
+        <div class="tab">无损合并</div>
+        <div class="tab on">视频压缩</div>
+      </div>
+    </div>`;
+}
+
+/* ============ 渲染 ============ */
+const grid = document.getElementById('grid');
+DEVICES.forEach(function(d){
+  const col = document.createElement('div');
+  col.className = 'col';
+  col.innerHTML =
+    '<div class="col-head">' +
+      '<span class="tag ' + d.tagClass + '">' + d.tag + '</span>' +
+      '<h2>' + d.title + '</h2>' +
+    '</div>' +
+    '<div class="phone"><div class="screen mode-' + d.mode + '">' + screenInner() + '</div></div>' +
+    '<p class="desc">' + d.desc + '</p>';
+  grid.appendChild(col);
+});
+
+/* ============ 弹簧按压 ============ */
+/* 按下立即缩到 0.86（CSS 负责），抬起用 WAAPI 播放过冲回弹，
+   比单纯 transition 更有"压下去再弹回来"的质感。 */
+function bindSpringPress(el, onRelease){
+  el.addEventListener('pointerdown', function(e){
+    if (e.button !== undefined && e.button !== 0) return;
+    el.classList.add('is-pressing');
+    if (el.setPointerCapture) {
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  });
+
+  function release(triggered){
+    if (!el.classList.contains('is-pressing')) return;
+    el.classList.remove('is-pressing');
+    // 过冲 → 回摆 → 归位，模拟弹簧
+    el.animate([
+      { transform: 'scale(.86)'  },
+      { transform: 'scale(1.07)' },
+      { transform: 'scale(.975)' },
+      { transform: 'scale(1.012)' },
+      { transform: 'scale(1)'    }
+    ], {
+      duration: 460,
+      easing: 'cubic-bezier(.22,.95,.36,1)'
+    });
+    if (triggered) onRelease();
+  }
+
+  el.addEventListener('pointerup', function(){ release(true); });
+  el.addEventListener('pointercancel', function(){ release(false); });
+  el.addEventListener('pointerleave', function(){
+    if (el.classList.contains('is-pressing')) release(false);
+  });
+  // 键盘可达：回车/空格也播放回弹
+  el.addEventListener('keydown', function(e){
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      el.classList.add('is-pressing');
+      setTimeout(function(){ release(true); }, 90);
+    }
+  });
+}
+
+/* ============ 主题切换 ============ */
+const root = document.documentElement;
+let activeTransition = null;
+let fallbackLayer = null;
+
+function syncThemeIcons(){
+  const dark = root.dataset.theme === 'dark';
+  document.querySelectorAll('[data-action="theme"]').forEach(function(b){
+    b.textContent = dark ? '☀' : '☾';
+  });
+}
+
+function applyTheme(next){
+  root.dataset.theme = next;
+  syncThemeIcons();
+}
+
+/**
+ * 从按钮位置圆形扩散切换主题。
+ * - 支持 View Transitions：新快照用 clip-path 圆形揭开，旧快照保持不动；
+ * - 不支持：退回一个纯色层做同样的 clip-path 扩散；
+ * - 连点：先 skip 上一个过渡，保证动画可打断、不留残影。
+ */
+function toggleThemeFrom(btn){
+  const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  const rect = btn.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  const radius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y)
+  );
+
+  if (typeof document.startViewTransition === 'function') {
+    // 打断上一次
+    if (activeTransition) {
+      try { activeTransition.skipTransition(); } catch (_) {}
+      activeTransition = null;
+    }
+    const vt = document.startViewTransition(function(){ applyTheme(next); });
+    activeTransition = vt;
+    vt.ready.then(function(){
+      document.documentElement.animate(
+        {
+          clipPath: [
+            'circle(0px at ' + x + 'px ' + y + 'px)',
+            'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'
+          ]
+        },
+        {
+          duration: 520,
+          easing: 'cubic-bezier(.22,.61,.36,1)',
+          pseudoElement: '::view-transition-new(root)'
+        }
+      );
+    }).catch(function(){});
+    vt.finished.finally(function(){
+      if (activeTransition === vt) activeTransition = null;
+    });
+    return;
+  }
+
+  // 降级：纯色层圆形扩散
+  if (fallbackLayer) {
+    fallbackLayer.remove();
+    fallbackLayer = null;
+  }
+  const layer = document.createElement('div');
+  layer.className = 'theme-ripple';
+  layer.style.background = next === 'dark' ? '#0F1115' : '#F4F4F4';
+  layer.style.clipPath = 'circle(0px at ' + x + 'px ' + y + 'px)';
+  document.body.appendChild(layer);
+  fallbackLayer = layer;
+
+  const anim = layer.animate(
+    {
+      clipPath: [
+        'circle(0px at ' + x + 'px ' + y + 'px)',
+        'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'
+      ]
+    },
+    { duration: 520, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'forwards' }
+  );
+  anim.finished.then(function(){
+    applyTheme(next);
+    layer.remove();
+    if (fallbackLayer === layer) fallbackLayer = null;
+  }).catch(function(){
+    layer.remove();
+    if (fallbackLayer === layer) fallbackLayer = null;
+  });
+}
+
+/* ============ 事件绑定 ============ */
+document.querySelectorAll('.icon-btn').forEach(function(btn){
+  bindSpringPress(btn, function(){
+    if (btn.dataset.action === 'theme') toggleThemeFrom(btn);
+    // 设置按钮：保留原位置与外观，只做按压反馈
+  });
+});
+
+/* 模式 D：滚动超过 8px 就让顶栏浮现 */
+document.querySelectorAll('.mode-d').forEach(function(screen){
+  const scroller = screen.querySelector('.scroll');
+  if (!scroller) return;
+  scroller.addEventListener('scroll', function(){
+    screen.classList.toggle('scrolled', scroller.scrollTop > 8);
+  }, { passive:true });
+});
+
+/* 初始化按钮图标 */
+syncThemeIcons();
+</script>
+
+</body>
+</html>

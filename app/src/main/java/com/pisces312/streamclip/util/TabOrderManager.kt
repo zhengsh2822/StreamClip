@@ -11,10 +11,12 @@ object TabOrderManager {
 
     // Master list of all tabs. New tabs are appended to the end by default.
     // When adding a new tab, also update: TAB_ICONS, MainPagerAdapter, MainActivity, TabOrderActivity.
+    //
+    // 注意：「设置」不在导航栏中，改为右上角齿轮按钮打开 SettingsActivity。
     val DEFAULT_ORDER = if (BuildConfig.DEBUG) {
-        listOf("settings", "trim", "merge", "extract", "compress", "native_compress", "audio_compress", "audio_editor", "custom", "metadata")
+        listOf("trim", "merge", "extract", "compress", "native_compress", "audio_compress", "audio_editor", "custom", "metadata")
     } else {
-        listOf("settings", "trim", "merge", "extract", "compress", "audio_compress", "audio_editor", "custom", "metadata")
+        listOf("trim", "merge", "extract", "compress", "audio_compress", "audio_editor", "custom", "metadata")
     }
 
     val TAB_ICONS = mapOf(
@@ -27,8 +29,7 @@ object TabOrderManager {
         "audio_compress" to R.drawable.ic_compress,
         "audio_editor" to R.drawable.ic_audio_wave,
         "custom" to R.drawable.ic_terminal,
-        "metadata" to R.drawable.ic_info,
-        "settings" to R.drawable.ic_tab_settings
+        "metadata" to R.drawable.ic_info
     )
 
     private fun getPrefs(context: Context): SharedPreferences {

@@ -1,4 +1,4 @@
-# StreamClip（轻剪辑）
+# StreamClip（轻剪辑）UI布局全部重构
 
 An Android video processing app built on FFmpeg — 基于 FFmpeg 的 Android 视频处理工具。
 

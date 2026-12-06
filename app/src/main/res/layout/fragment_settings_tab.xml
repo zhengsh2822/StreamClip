@@ -1,407 +1,216 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/gray_800"
-    android:fillViewport="true">
+    android:background="@color/lc_canvas"
+    android:fillViewport="true"
+    android:clipToPadding="false"
+    android:paddingBottom="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="4dp">
 
-        <!-- ========== 捐赠 ========== -->
-        <LinearLayout
-            android:id="@+id/layoutDonate"
-            android:layout_width="match_parent"
+        <!-- ================= 分组一：输出与处理习惯 =================
+             原版痛点：深灰分割线长列表缺乏分组层级。
+             2026：拆分为两大 Bento 分组卡。 -->
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingVertical="12dp"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true">
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="8dp"
+            style="@style/Text.Lc.GroupLabel"
+            android:text="@string/settings_group_output" />
 
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/title_donate"
-                android:textSize="16sp"
-                android:textColor="@color/white" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="&#8250;"
-                android:textSize="20sp"
-                android:textColor="#AAAAAA" />
-        </LinearLayout>
-
-        <View
+        <com.pisces312.streamclip.ui.widget.LcCard
             android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#555555"
-            android:layout_marginVertical="8dp" />
-
-        <!-- ========== 功能排序 ========== -->
-        <LinearLayout
-            android:id="@+id/layoutTabOrder"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingVertical="12dp"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/title_tab_order"
-                android:textSize="16sp"
-                android:textColor="@color/white" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="&#8250;"
-                android:textSize="20sp"
-                android:textColor="#AAAAAA" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#555555"
-            android:layout_marginVertical="8dp" />
-
-        <!-- 使用原视频目录 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingVertical="8dp">
+            android:layout_height="wrap_content">
 
             <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/use_source_dir"
-                    android:textSize="16sp"
-                    android:textColor="@color/white" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/use_source_dir_desc"
-                    android:textSize="12sp"
-                    android:textColor="#AAAAAA" />
-            </LinearLayout>
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchUseSourceDir"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#555555"
-            android:layout_marginVertical="8dp" />
-
-        <!-- 自定义目录 -->
-        <LinearLayout
-            android:id="@+id/layoutCustomDir"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingVertical="8dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/custom_output_dir"
-                android:textSize="16sp"
-                android:textColor="@color/white" />
-
-            <TextView
-                android:id="@+id/tvCurrentPath"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/current_path"
-                android:textSize="12sp"
-                android:textColor="#AAAAAA"
-                android:layout_marginTop="4dp" />
+                android:orientation="vertical">
 
-            <Button
-                android:id="@+id/btnSelectDir"
+                <com.pisces312.streamclip.ui.widget.LcSwitchRow
+                    android:id="@+id/rowUseSourceDir"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/use_source_dir"
+                    app:lcDescription="@string/use_source_dir_desc" />
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <com.pisces312.streamclip.ui.widget.LcSwitchRow
+                    android:id="@+id/rowAddTimestamp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/add_timestamp"
+                    app:lcDescription="@string/add_timestamp_desc" />
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <com.pisces312.streamclip.ui.widget.LcSwitchRow
+                    android:id="@+id/rowKeepScreenOn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/keep_screen_on"
+                    app:lcDescription="@string/keep_screen_on_desc" />
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <!-- 自定义输出目录 -->
+                <LinearLayout
+                    android:id="@+id/layoutCustomDir"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        style="@style/Text.Lc.Section"
+                        android:text="@string/custom_output_dir" />
+
+                    <TextView
+                        android:id="@+id/tvCurrentPath"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        style="@style/Text.Lc.BodySecondary"
+                        android:text="@string/current_path" />
+
+                    <com.pisces312.streamclip.ui.widget.LcSecondaryButton
+                        android:id="@+id/btnSelectDir"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:minHeight="@dimen/button_compact_height"
+                        android:textColor="@color/lc_blue"
+                        android:text="@string/select_dir" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.pisces312.streamclip.ui.widget.LcCard>
+
+        <!-- ================= 分组二：功能与系统 ================= -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="8dp"
+            style="@style/Text.Lc.GroupLabel"
+            android:text="@string/settings_group_system" />
+
+        <com.pisces312.streamclip.ui.widget.LcCard
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/select_dir"
-                android:layout_marginTop="8dp" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#555555"
-            android:layout_marginVertical="8dp" />
-
-        <!-- 添加时间戳 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingVertical="8dp">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:orientation="vertical">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <!-- 清除缓存 -->
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/layoutClearCache"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/add_timestamp"
-                    android:textSize="16sp"
-                    android:textColor="@color/white" />
+                    app:lcLabel="@string/clear_cache"
+                    app:lcShowChevron="true" />
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <!-- 语言 -->
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/layoutLanguage"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/add_timestamp_desc"
-                    android:textSize="12sp"
-                    android:textColor="#AAAAAA" />
+                    app:lcLabel="@string/language"
+                    app:lcShowChevron="true" />
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <!-- 功能排序 -->
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/layoutTabOrder"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/title_tab_order"
+                    app:lcIcon="@drawable/ic_sort"
+                    app:lcShowChevron="true" />
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <!-- 运行日志 -->
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/layoutLogs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/title_logs"
+                    app:lcIcon="@drawable/ic_log"
+                    app:lcShowChevron="true" />
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <!-- 使用帮助 -->
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/layoutHelp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/title_help"
+                    app:lcIcon="@drawable/ic_help"
+                    app:lcShowChevron="true" />
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <!-- 关于 -->
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/layoutAbout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/title_about"
+                    app:lcIcon="@drawable/ic_about"
+                    app:lcShowChevron="true" />
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
+                <!-- 捐赠支持开发者 -->
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/layoutDonate"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/title_donate"
+                    app:lcIcon="@drawable/ic_donate"
+                    app:lcShowChevron="true" />
             </LinearLayout>
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchAddTimestamp"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#555555"
-            android:layout_marginVertical="8dp" />
-
-        <!-- 执行时保持常亮 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingVertical="8dp">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/keep_screen_on"
-                    android:textSize="16sp"
-                    android:textColor="@color/white" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/keep_screen_on_desc"
-                    android:textSize="12sp"
-                    android:textColor="#AAAAAA" />
-            </LinearLayout>
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchKeepScreenOn"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#555555"
-            android:layout_marginVertical="8dp" />
-
-        <!-- 清除缓存 -->
-        <LinearLayout
-            android:id="@+id/layoutClearCache"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingVertical="12dp"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true">
-
-            <TextView
-                android:id="@+id/tvClearCache"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/clear_cache"
-                android:textSize="16sp"
-                android:textColor="@color/white" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="&#8250;"
-                android:textSize="20sp"
-                android:textColor="#AAAAAA" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#555555"
-            android:layout_marginVertical="8dp" />
-
-        <!-- 语言设置 -->
-        <LinearLayout
-            android:id="@+id/layoutLanguage"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingVertical="12dp"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/language"
-                android:textSize="16sp"
-                android:textColor="@color/white" />
-
-            <TextView
-                android:id="@+id/tvLanguageValue"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textSize="14sp"
-                android:textColor="#AAAAAA" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#555555"
-            android:layout_marginVertical="8dp" />
-
-        <!-- ========== 日志 / 帮助 / 关于 ========== -->
-        <LinearLayout
-            android:id="@+id/layoutLogs"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingVertical="12dp"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/title_logs"
-                android:textSize="16sp"
-                android:textColor="@color/white" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="&#8250;"
-                android:textSize="20sp"
-                android:textColor="#AAAAAA" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#555555"
-            android:layout_marginVertical="8dp" />
-
-        <LinearLayout
-            android:id="@+id/layoutHelp"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingVertical="12dp"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/title_help"
-                android:textSize="16sp"
-                android:textColor="@color/white" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="&#8250;"
-                android:textSize="20sp"
-                android:textColor="#AAAAAA" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#555555"
-            android:layout_marginVertical="8dp" />
-
-        <LinearLayout
-            android:id="@+id/layoutAbout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingVertical="12dp"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/title_about"
-                android:textSize="16sp"
-                android:textColor="@color/white" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="&#8250;"
-                android:textSize="20sp"
-                android:textColor="#AAAAAA" />
-        </LinearLayout>
+        </com.pisces312.streamclip.ui.widget.LcCard>
 
     </LinearLayout>
 </ScrollView>

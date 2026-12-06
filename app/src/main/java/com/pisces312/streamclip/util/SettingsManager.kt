@@ -64,7 +64,7 @@ object SettingsManager {
      * 获取实际输出目录
      * 如果选择"使用源目录"但源文件在缓存/应用私有目录中，则回退到 Movies/StreamClip
      */
-    fun getOutputDir(context: Context, sourceFile: java.io.File? = null): java.io.File {
+    fun getOutputDir(context: Context, sourceFile: java.io.File? = null, module: String = "Common"): java.io.File {
         return when {
             isUseSourceDir(context) && sourceFile != null -> {
                 val parentDir = sourceFile.parentFile
@@ -75,9 +75,9 @@ object SettingsManager {
                     parentDir.absolutePath.contains(context.packageName)
                 )
                 if (isCacheOrPrivate) {
-                    FileUtils.getOutputDir(context)
+                    FileUtils.getOutputDir(context, module)
                 } else {
-                    parentDir ?: FileUtils.getOutputDir(context)
+                    parentDir ?: FileUtils.getOutputDir(context, module)
                 }
             }
             else -> {
@@ -85,7 +85,7 @@ object SettingsManager {
                 if (!customPath.isNullOrEmpty()) {
                     java.io.File(customPath).apply { mkdirs() }
                 } else {
-                    FileUtils.getOutputDir(context)
+                    FileUtils.getOutputDir(context, module)
                 }
             }
         }

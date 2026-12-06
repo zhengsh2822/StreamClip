@@ -11,18 +11,37 @@ import kotlinx.coroutines.withContext
 object MetadataService {
 
     /**
-     * Read media info (metadata fields + embedded-cover state) via probeMediaInfo.
+     * Read metadata from a video file using probeMediaInfo.
+     */
+    suspend fun readMetadata(path: String): Result<VideoMetadata> = withContext(Dispatchers.IO) {
+        try {
+            val info = FFmpegService.probeMediaInfo(path)
+                ?: return@withContext Result.failure("FFprobe failed")
+
+            val metadata = info.toVideoMetadata()
+            LogCollector.d("MetadataService", "Read metadata: title=${metadata.title}, creationTime=${metadata.creationTime}")
+
+            Result.success(metadata)
+        } catch (e: Exception) {
+            LogCollector.e("MetadataService", "Read metadata failed: ${e.message}")
+            Result.failure(e.message ?: "Unknown error")
+        }
+    }
+
+    /**
+     * 读取完整媒体信息（含内嵌封面状态），供元数据页展示封面区块。
      */
     suspend fun readMediaInfo(path: String): Result<MediaInfo> = withContext(Dispatchers.IO) {
         try {
             val info = FFmpegService.probeMediaInfo(path)
                 ?: return@withContext Result.failure("FFprobe failed")
-
-            LogCollector.d("MetadataService", "Read metadata: title=${info.formatTags.optString("title", "")}, cover=${if (info.hasEmbeddedCover) info.coverCodec else "none"}")
-
+            LogCollector.d(
+                "MetadataService",
+                "Read media info: cover=${if (info.hasEmbeddedCover) info.coverCodec else "none"}"
+            )
             Result.success(info)
         } catch (e: Exception) {
-            LogCollector.e("MetadataService", "Read metadata failed: ${e.message}")
+            LogCollector.e("MetadataService", "Read media info failed: ${e.message}")
             Result.failure(e.message ?: "Unknown error")
         }
     }
@@ -50,8 +69,8 @@ object MetadataService {
                 append(" -c copy \"$outputPath\"")
             }
 
-            val result = remux(command, inputPath, outputPath)
-            if (result != null) return@withContext result
+            val failure = remux(command, inputPath, outputPath)
+            if (failure != null) return@withContext failure
 
             LogCollector.d("MetadataService", "Metadata saved to $outputPath")
             Result.success(Unit)
@@ -62,54 +81,47 @@ object MetadataService {
     }
 
     /**
-     * Remove the embedded cover (`disposition.attached_pic` stream, i.e. the `covr` atom in
-     * `moov/udta/meta/ilst`) by re-muxing without that stream.
+     * 移除内嵌封面（`disposition.attached_pic` 流，即 `moov/udta/meta/ilst` 里的 `covr` atom）。
      *
-     * The cover image some apps (CapCut, tag editors, ...) bake into the file is what
-     * cover-honouring file managers and players show instead of a generated frame; excluding
-     * the stream makes them fall back to the first-frame thumbnail. Everything else is
-     * stream-copied.
+     * 做法是 `-c copy` 重封装时用负 map 排除封面流，其余流原样复制；
+     * 封面被排除后，优先读封面的文件管理器/播放器会回退到首帧缩略图。
      */
-    suspend fun removeCover(inputPath: String, outputPath: String, coverStreamIndex: Int): Result<Unit> =
-        withContext(Dispatchers.IO) {
-            try {
-                if (coverStreamIndex < 0) {
-                    return@withContext Result.failure("No embedded cover")
-                }
-                if (outputPath == inputPath) {
-                    return@withContext Result.failure("Output path equals input path")
-                }
-
-                // -map 0 selects everything, the negative map then drops only the cover stream.
-                val command = "-i \"$inputPath\" -map 0 -map -0:$coverStreamIndex -map_metadata 0 -c copy \"$outputPath\""
-
-                val result = remux(command, inputPath, outputPath)
-                if (result != null) return@withContext result
-
-                LogCollector.d("MetadataService", "Cover removed, saved to $outputPath")
-                Result.success(Unit)
-            } catch (e: Exception) {
-                LogCollector.e("MetadataService", "Remove cover failed: ${e.message}")
-                Result.failure(e.message ?: "Unknown error")
+    suspend fun removeCover(
+        inputPath: String,
+        outputPath: String,
+        coverStreamIndex: Int
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            if (coverStreamIndex < 0) {
+                return@withContext Result.failure("No embedded cover")
             }
+            if (outputPath == inputPath) {
+                return@withContext Result.failure("Output path equals input path")
+            }
+            val command = "-i \"$inputPath\" -map 0 -map -0:$coverStreamIndex -map_metadata 0 -c copy \"$outputPath\""
+            val failure = remux(command, inputPath, outputPath)
+            if (failure != null) return@withContext failure
+            LogCollector.d("MetadataService", "Cover removed, saved to $outputPath")
+            Result.success(Unit)
+        } catch (e: Exception) {
+            LogCollector.e("MetadataService", "Remove cover failed: ${e.message}")
+            Result.failure(e.message ?: "Unknown error")
         }
+    }
 
     /**
-     * Runs a `-c copy` re-mux and restores what ffmpeg's mov muxer drops on that path:
-     * vendor mdta keys (camera/lens data, AGENTS.md trap 8 — `-map_metadata 0` puts them in
-     * the format dictionary, but `mov_write_udta_tag()` silently ignores them).
+     * 执行一次 `-c copy` 重封装，并补回 ffmpeg mov 封装器会丢掉的厂商 mdta 键
+     * （机型/镜头等；`-map_metadata 0` 只写进 format 字典，`mov_write_udta_tag()`
+     * 会静默忽略它们）。
      *
-     * @return a failure Result when the command or the mdta transplant failed, null on success.
+     * @return 失败时返回 failure，成功返回 null。
      */
     private suspend fun remux(command: String, inputPath: String, outputPath: String): Result<Unit>? {
         LogCollector.d("MetadataService", "Executing: $command")
-
         val session = FFmpegService.executeTrackedSync(command)
-
         if (!ReturnCode.isSuccess(session.getReturnCode())) {
             return Result.failure("FFmpeg failed: ${session.getAllLogsAsString()}")
         }
-
         if (!Mp4MetadataUtils.copyCameraMetadata(inputPath, outputPath)) {
             return Result.failure("mdta metadata restore failed")
         }

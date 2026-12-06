@@ -1,5 +1,6 @@
 package com.pisces312.streamclip.fragment
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -12,17 +13,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.LcToast
 import com.pisces312.streamclip.databinding.FragmentMetadataBinding
-import com.pisces312.streamclip.model.MediaInfo
 import com.pisces312.streamclip.model.VideoMetadata
 import com.pisces312.streamclip.service.MetadataService
 import com.pisces312.streamclip.util.FileUtils
 import com.pisces312.streamclip.util.LogCollector
+import com.pisces312.streamclip.util.SessionStore
 import com.pisces312.streamclip.util.SettingsManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 class MetadataFragment : Fragment() {
 
@@ -30,8 +31,13 @@ class MetadataFragment : Fragment() {
     private val binding get() = _binding!!
 
     private var originalMetadata: VideoMetadata = VideoMetadata()
-    private var mediaInfo: MediaInfo? = null
     private var videoPath: String? = null
+
+    /** 当前文件探针结果（含内嵌封面信息）。 */
+    private var mediaInfo: com.pisces312.streamclip.model.MediaInfo? = null
+
+    /** 冷启动恢复：元数据读出后需要用上次未保存的编辑覆盖表单。 */
+    private var pendingFormRestore = false
 
     private val videoPicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -56,18 +62,18 @@ class MetadataFragment : Fragment() {
 
         binding.btnSave.setOnClickListener { saveMetadata() }
         binding.btnReset.setOnClickListener { resetFields() }
-
         binding.btnRemoveCover.setOnClickListener { removeCover() }
         binding.btnRefreshThumbnail.setOnClickListener { refreshThumbnail() }
 
         setupFieldListeners()
 
         // 处理外部传入的视频 URI（通过"用元数据编辑打开"）
-        arguments?.getParcelable<Uri>(com.pisces312.streamclip.ui.MetadataActivity.ARG_EXTERNAL_VIDEO_URI)?.let { uri ->
+        val externalUri = arguments?.getParcelable<Uri>(com.pisces312.streamclip.ui.MetadataActivity.ARG_EXTERNAL_VIDEO_URI)
+        if (externalUri != null) {
             arguments?.remove(com.pisces312.streamclip.ui.MetadataActivity.ARG_EXTERNAL_VIDEO_URI)
-            view.post {
-                handleExternalVideo(uri)
-            }
+            view.post { handleExternalVideo(externalUri) }
+        } else {
+            restoreState()
         }
     }
 
@@ -83,17 +89,21 @@ class MetadataFragment : Fragment() {
             videoPicker.launch(arrayOf("video/*"))
         } catch (e: Exception) {
             LogCollector.e("MetadataFragment", "Failed to open picker: ${e.message}")
-            Toast.makeText(requireContext(), R.string.cannot_open_file, Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), requireContext().getString(R.string.cannot_open_file))
         }
     }
 
     private fun handleSelectedVideo(uri: Uri) {
         val path = resolvePath(uri)
         if (path == null) {
-            Toast.makeText(requireContext(), R.string.cannot_get_path, Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), requireContext().getString(R.string.cannot_get_path))
             return
         }
+        loadPath(path)
+    }
 
+    /** 载入指定路径（首次选择与冷启动恢复共用）。 */
+    private fun loadPath(path: String) {
         videoPath = path
         binding.etVideoPath.setText(path)
 
@@ -108,17 +118,66 @@ class MetadataFragment : Fragment() {
                     mediaInfo = info
                     originalMetadata = info.toVideoMetadata()
                     populateFields(originalMetadata)
-                    updateSaveButton()
                     updateCoverSection(info)
+                    // 冷启动恢复：读到的元数据先铺一遍，再覆盖成用户上次未保存的编辑
+                    if (pendingFormRestore) {
+                        pendingFormRestore = false
+                        applySavedForm()
+                    }
+                    updateSaveButton()
                 } else {
-                    Toast.makeText(
-                        requireContext(),
-                        getString(R.string.metadata_read_failed, result.error),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    LcToast.show(requireContext(), getString(R.string.metadata_read_failed, result.error))
                 }
             }
         }
+    }
+
+    // ===================== 操作记忆 =====================
+
+    private fun restoreState() {
+        val ctx = context ?: return
+        val path = SessionStore.string(ctx, PAGE, KEY_PATH) ?: return
+        if (!java.io.File(path).exists()) {
+            SessionStore.clearPage(ctx, PAGE)
+            return
+        }
+        pendingFormRestore = true
+        loadPath(path)
+    }
+
+    /** 覆盖为上次未保存的表单编辑（异步读完元数据后调用）。 */
+    private fun applySavedForm() {
+        val ctx = context ?: return
+        SessionStore.string(ctx, PAGE, KEY_TITLE)?.let { binding.etTitle.setText(it) }
+        SessionStore.string(ctx, PAGE, KEY_ARTIST)?.let { binding.etArtist.setText(it) }
+        SessionStore.string(ctx, PAGE, KEY_TIME)?.let { binding.etCreationTime.setText(it) }
+        SessionStore.string(ctx, PAGE, KEY_LOCATION)?.let { binding.etLocation.setText(it) }
+        SessionStore.string(ctx, PAGE, KEY_COMMENT)?.let { binding.etComment.setText(it) }
+    }
+
+    private fun persistState() {
+        val ctx = context ?: return
+        SessionStore.putString(ctx, PAGE, KEY_PATH, videoPath)
+        SessionStore.putString(ctx, PAGE, KEY_TITLE, binding.etTitle.text.toString())
+        SessionStore.putString(ctx, PAGE, KEY_ARTIST, binding.etArtist.text.toString())
+        SessionStore.putString(ctx, PAGE, KEY_TIME, binding.etCreationTime.text.toString())
+        SessionStore.putString(ctx, PAGE, KEY_LOCATION, binding.etLocation.text.toString())
+        SessionStore.putString(ctx, PAGE, KEY_COMMENT, binding.etComment.text.toString())
+    }
+
+    override fun onPause() {
+        super.onPause()
+        persistState()
+    }
+
+    private companion object {
+        const val PAGE = "metadata"
+        const val KEY_PATH = "path"
+        const val KEY_TITLE = "title"
+        const val KEY_ARTIST = "artist"
+        const val KEY_TIME = "time"
+        const val KEY_LOCATION = "location"
+        const val KEY_COMMENT = "comment"
     }
 
     private fun resolvePath(uri: Uri): String? {
@@ -165,10 +224,20 @@ class MetadataFragment : Fragment() {
         binding.btnReset.isEnabled = hasChanges
     }
 
-    private fun updateCoverSection(info: MediaInfo) {
+    private fun resetFields() {
+        populateFields(originalMetadata)
+    }
+
+    // ===================== 内嵌封面 =====================
+
+    /** 更新封面卡状态（有封面才允许移除）。 */
+    private fun updateCoverSection(info: com.pisces312.streamclip.model.MediaInfo) {
+        binding.cardCover.visibility = View.VISIBLE
         if (info.hasEmbeddedCover) {
-            binding.tvCoverStatus.text =
-                getString(R.string.metadata_cover_present, info.coverCodec.ifEmpty { "cover" })
+            binding.tvCoverStatus.text = getString(
+                R.string.metadata_cover_present,
+                info.coverCodec.ifEmpty { "cover" }
+            )
             binding.btnRemoveCover.isEnabled = true
         } else {
             binding.tvCoverStatus.text = getString(R.string.metadata_cover_absent)
@@ -177,18 +246,14 @@ class MetadataFragment : Fragment() {
         binding.btnRefreshThumbnail.isEnabled = true
     }
 
-    private fun resetFields() {
-        populateFields(originalMetadata)
-    }
-
+    /** 移除内嵌封面并另存（其余流原样复制）。 */
     private fun removeCover() {
         val path = videoPath
         val info = mediaInfo
         if (path == null || info == null || !info.hasEmbeddedCover) {
-            Toast.makeText(requireContext(), R.string.please_select_video, Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), getString(R.string.please_select_video))
             return
         }
-
         val outputPath = MetadataService.generateOutputPath(path, "_nocover")
 
         setLoading(true)
@@ -202,45 +267,39 @@ class MetadataFragment : Fragment() {
                 if (_binding == null) return@withContext
                 setLoading(false)
                 requireActivity().window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
                 if (result.success) {
-                    FileUtils.scanFile(requireContext(), File(outputPath))
-                    Toast.makeText(
+                    FileUtils.scanFile(requireContext(), java.io.File(outputPath))
+                    LcToast.show(
                         requireContext(),
-                        getString(R.string.metadata_remove_cover_success, outputPath),
-                        Toast.LENGTH_LONG
-                    ).show()
+                        getString(R.string.metadata_remove_cover_success, outputPath)
+                    )
                 } else {
-                    Toast.makeText(
+                    LcToast.show(
                         requireContext(),
-                        getString(R.string.metadata_remove_cover_failed, result.error),
-                        Toast.LENGTH_LONG
-                    ).show()
+                        getString(R.string.metadata_remove_cover_failed, result.error)
+                    )
                 }
             }
         }
     }
 
+    /** 让系统重新扫描文件，缩略图会按当前内容重算。 */
     private fun refreshThumbnail() {
         val path = videoPath ?: return
-        FileUtils.scanFile(requireContext(), File(path))
-        Toast.makeText(
-            requireContext(),
-            R.string.metadata_refresh_thumbnail_done,
-            Toast.LENGTH_SHORT
-        ).show()
+        FileUtils.scanFile(requireContext(), java.io.File(path))
+        LcToast.show(requireContext(), getString(R.string.metadata_refresh_thumbnail_done))
     }
 
     private fun saveMetadata() {
         val path = videoPath
         if (path == null) {
-            Toast.makeText(requireContext(), R.string.please_select_video, Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), requireContext().getString(R.string.please_select_video))
             return
         }
 
         val current = getCurrentMetadata()
         if (!current.isDifferentFrom(originalMetadata)) {
-            Toast.makeText(requireContext(), R.string.metadata_no_changes, Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), requireContext().getString(R.string.metadata_no_changes))
             return
         }
 
@@ -259,21 +318,13 @@ class MetadataFragment : Fragment() {
                 requireActivity().window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
                 if (result.success) {
-                    FileUtils.scanFile(requireContext(), File(outputPath))
-                    Toast.makeText(
-                        requireContext(),
-                        getString(R.string.metadata_save_success, outputPath),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    FileUtils.scanFile(requireContext(), java.io.File(outputPath))
+                    LcToast.show(requireContext(), getString(R.string.metadata_save_success, outputPath))
                     // Update original to reflect saved state
                     originalMetadata = current
                     updateSaveButton()
                 } else {
-                    Toast.makeText(
-                        requireContext(),
-                        getString(R.string.metadata_save_failed, result.error),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    LcToast.show(requireContext(), getString(R.string.metadata_save_failed, result.error))
                 }
             }
         }

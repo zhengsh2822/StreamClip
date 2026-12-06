@@ -1,6 +1,8 @@
 package com.pisces312.streamclip.fragment
 
 import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.LcAlert
+import com.pisces312.streamclip.ui.LcToast
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +22,7 @@ import com.arthenica.ffmpegkit.FFprobeKit
 import com.arthenica.ffmpegkit.ReturnCode
 import com.pisces312.streamclip.service.FFmpegService
 import com.pisces312.streamclip.util.LogCollector
+import com.pisces312.streamclip.util.SessionStore
 import com.pisces312.streamclip.util.SettingsManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -48,10 +51,45 @@ class CustomCommandFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         setupCommandTypeSpinner()
+        // 命令类型参数行 ↔ 隐藏 Spinner 绑定
+        com.pisces312.streamclip.ui.widget.LcParamPicker.bindSpinner(
+            binding.rowCommandType, binding.spinnerCommandType, requireActivity()
+        )
 
         binding.btnExecute.setOnClickListener {
             executeCustomCommand()
         }
+
+        restoreState()
+    }
+
+    // ===================== 操作记忆 =====================
+
+    private fun restoreState() {
+        val ctx = context ?: return
+        val text = SessionStore.string(ctx, PAGE, KEY_TEXT).orEmpty()
+        if (text.isNotEmpty()) binding.etCommand.setText(text)
+        val typeIndex = SessionStore.int(ctx, PAGE, KEY_TYPE, -1)
+        if (typeIndex in CommandType.entries.indices) {
+            binding.spinnerCommandType.setSelection(typeIndex, false)
+        }
+    }
+
+    private fun persistState() {
+        val ctx = context ?: return
+        SessionStore.putString(ctx, PAGE, KEY_TEXT, binding.etCommand.text.toString())
+        SessionStore.putInt(ctx, PAGE, KEY_TYPE, binding.spinnerCommandType.selectedItemPosition)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        persistState()
+    }
+
+    private companion object {
+        const val PAGE = "custom"
+        const val KEY_TEXT = "text"
+        const val KEY_TYPE = "type"
     }
 
     private fun setupCommandTypeSpinner() {
@@ -89,7 +127,7 @@ class CustomCommandFragment : Fragment() {
     private fun executeCustomCommand() {
         val command = binding.etCommand.text.toString().trim()
         if (command.isEmpty()) {
-            Toast.makeText(requireContext(), getString(R.string.enter_ffmpeg_command), Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), getString(R.string.enter_ffmpeg_command))
             return
         }
 
@@ -105,7 +143,10 @@ class CustomCommandFragment : Fragment() {
         val inputPath = parseInputPath(command)
         val outputPath = if (commandType == CommandType.FFMPEG) parseOutputPath(command) else null
 
-        val logDialog = showFfmpegLogDialog("${commandType.displayName}: $command")
+        val logDialog = com.pisces312.streamclip.ui.FfmpegLogSheet.show(
+            requireContext(),
+            "${commandType.displayName}: $command"
+        )
 
         val job = viewLifecycleOwner.lifecycleScope.launch {
             val totalTimeMs = if (inputPath != null && commandType == CommandType.FFMPEG) {
@@ -190,16 +231,16 @@ class CustomCommandFragment : Fragment() {
                 logDialog.onComplete(result.success)
 
                 if (result.success) {
-                    Toast.makeText(requireContext(), getString(R.string.command_complete), Toast.LENGTH_LONG).show()
+                    LcToast.show(requireContext(), getString(R.string.command_complete))
                 } else {
-                    Toast.makeText(requireContext(), getString(R.string.command_failed, result.error), Toast.LENGTH_LONG).show()
+                    LcToast.show(requireContext(), getString(R.string.command_failed, result.error))
                 }
             }
         }
 
         logDialog.onCancel = {
             FFmpegService.cancelCurrentSession()
-            Toast.makeText(requireContext(), R.string.cancelled, Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), requireContext().getString(R.string.cancelled))
         }
     }
 
@@ -217,110 +258,6 @@ class CustomCommandFragment : Fragment() {
         } else {
             trimmed.substringAfterLast(' ').takeIf { it.isNotEmpty() && !it.startsWith("-") }
         }
-    }
-
-    private fun showFfmpegLogDialog(command: String, totalTimeMs: Long = -1): FfmpegLogDialog {
-        val dialogView = layoutInflater.inflate(com.pisces312.streamclip.R.layout.dialog_ffmpeg_log, null)
-        val tvCommand = dialogView.findViewById<TextView>(com.pisces312.streamclip.R.id.tvCommand)
-        val tvLogs = dialogView.findViewById<TextView>(com.pisces312.streamclip.R.id.tvLogs)
-        val btnCopy = dialogView.findViewById<Button>(com.pisces312.streamclip.R.id.btnCopy)
-        val btnCancel = dialogView.findViewById<Button>(com.pisces312.streamclip.R.id.btnCancel)
-        val progressBar = dialogView.findViewById<ProgressBar>(com.pisces312.streamclip.R.id.progressBar)
-        val tvPercent = dialogView.findViewById<TextView>(com.pisces312.streamclip.R.id.tvPercent)
-        val tvTimeInfo = dialogView.findViewById<TextView>(com.pisces312.streamclip.R.id.tvTimeInfo)
-        val tvOutputSize = dialogView.findViewById<TextView>(com.pisces312.streamclip.R.id.tvOutputSize)
-
-        tvCommand.text = command
-
-        val dialog = androidx.appcompat.app.AlertDialog.Builder(requireContext())
-            .setView(dialogView)
-            .setCancelable(false)
-            .create()
-
-        val startTime = System.currentTimeMillis()
-        val logBuilder = StringBuilder()
-
-        btnCopy.setOnClickListener {
-            val clipboard = requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            val clip = android.content.ClipData.newPlainText("FFmpeg Log", "Command:\n$command\n\nLogs:\n$logBuilder")
-            clipboard.setPrimaryClip(clip)
-            Toast.makeText(requireContext(), getString(R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
-        }
-
-        var onCancelCallback: (() -> Unit)? = null
-        val cancelHandler = Handler(Looper.getMainLooper())
-        btnCancel.setOnClickListener {
-            val callback = onCancelCallback
-            if (callback != null) {
-                callback()
-                onCancelCallback = null
-                btnCancel.isEnabled = false
-                btnCancel.text = getString(R.string.cancelling)
-                cancelHandler.postDelayed({
-                    if (dialog.isShowing) {
-                        btnCancel.isEnabled = true
-                        btnCancel.text = getString(R.string.close)
-                    }
-                }, 500)
-            } else {
-                dialog.dismiss()
-            }
-        }
-
-        dialog.show()
-
-        return object : FfmpegLogDialog {
-            override fun addLog(log: FFmpegService.LogLine) {
-                logBuilder.append(log.text).append("\n")
-                tvLogs.text = logBuilder.toString()
-                (tvLogs.parent as? android.widget.ScrollView)?.post {
-                    (tvLogs.parent as? android.widget.ScrollView)?.fullScroll(android.view.View.FOCUS_DOWN)
-                }
-            }
-            override fun onComplete(success: Boolean) {
-                onCancelCallback = null
-                btnCancel.isEnabled = true
-                btnCancel.text = if (success) getString(R.string.done) else getString(R.string.close)
-            }
-            override var onCancel: (() -> Unit)?
-                get() = onCancelCallback
-                set(value) { onCancelCallback = value }
-            override fun updateProgress(progress: FFmpegService.Progress) {
-                if (progress.percent >= 0) {
-                    progressBar?.progress = progress.percent
-                    tvPercent?.text = "${progress.percent}%"
-                } else {
-                    progressBar?.progress = 0
-                    tvPercent?.text = "--%"
-                }
-
-                val elapsedRealMs = System.currentTimeMillis() - startTime
-                val elapsedStr = formatTime(elapsedRealMs / 1000)
-                val remainingStr = if (progress.processedTimeMs >= 0 && progress.percent > 0 && progress.percent < 100) {
-                    formatTime((elapsedRealMs / progress.percent.toDouble() * (100 - progress.percent)).toLong() / 1000)
-                } else {
-                    "--:--"
-                }
-                tvTimeInfo?.text = "${getString(R.string.progress_elapsed)}: $elapsedStr | ${getString(R.string.progress_remaining)}: $remainingStr"
-
-                val sizeMB = progress.outputSizeBytes / (1024.0 * 1024.0)
-                tvOutputSize?.text = "${getString(R.string.progress_output)}: %.1f MB".format(sizeMB)
-            }
-        }
-    }
-
-    private fun formatTime(seconds: Long): String {
-        val h = seconds / 3600
-        val m = (seconds % 3600) / 60
-        val s = seconds % 60
-        return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
-    }
-
-    interface FfmpegLogDialog {
-        fun addLog(log: FFmpegService.LogLine)
-        fun onComplete(success: Boolean)
-        fun updateProgress(progress: FFmpegService.Progress)
-        var onCancel: (() -> Unit)?
     }
 
     override fun onDestroyView() {

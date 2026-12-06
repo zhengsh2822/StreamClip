@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:paddingVertical="2dp"
-    android:textSize="11sp"
+    android:textSize="@dimen/text_caption"
     android:fontFamily="monospace"
     android:textIsSelectable="true"
-    android:textColor="#FFFFFF" />
+    android:textColor="@color/lc_ink_secondary" />

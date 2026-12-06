@@ -6,8 +6,8 @@ import com.pisces312.streamclip.R
  * 一个开源组件在「关于 → 开源许可」里的登记项。
  *
  * [version] 必须是**构建时实际使用的版本**，而不是文档里写过的版本：
- * 原生库以 `ffmpeg-kit/src` 下的源码目录与 Maven 坐标 `io.github.pisces312:ffmpeg-kit-next`
- * 为准，Java 依赖以 `app/build.gradle.kts` 为准。升级依赖时同步改这里，否则关于页会撒谎。
+ * 原生库以 `ffmpeg-kit/src` 下的源码目录与 `libs/ffmpeg-kit-*.aar` 为准，Java 依赖以
+ * `app/build.gradle.kts` 为准。升级依赖时同步改这里，否则关于页会撒谎。
  */
 data class OssComponent(
     val name: String,
@@ -99,7 +99,7 @@ object OssComponents {
                 license = "LGPL-2.0",
                 licenseRes = R.raw.license_lame,
                 url = "https://lame.sourceforge.io",
-                coordinate = "libmp3lame @ RELEASE__4_0，configure 需 --disable-decoder"
+                coordinate = "libmp3lame @ RELEASE__4_0, requires --disable-decoder"
             ),
             OssComponent(
                 name = "libiconv",
@@ -107,7 +107,7 @@ object OssComponents {
                 license = "LGPL-2.1",
                 licenseRes = R.raw.license_libiconv,
                 url = "https://www.gnu.org/software/libiconv/",
-                coordinate = "gnu libiconv 1.17，lame 依赖链静态链接"
+                coordinate = "gnu libiconv 1.17, statically linked via LAME"
             ),
             OssComponent(
                 name = "cpu_features",
@@ -195,15 +195,15 @@ object OssComponents {
                 license = "Apache-2.0",
                 licenseRes = R.raw.license_apache2,
                 url = "https://github.com/sannies/mp4parser",
-                coordinate = "com.googlecode.mp4parser:isoparser:1.0.6 — MP4 容器解析"
+                coordinate = "libs/isoparser-1.0.6.jar — MP4 container parsing"
             ),
             OssComponent(
                 name = "AspectJ Runtime",
-                version = "1.8.2",
+                version = "1.7.3",
                 license = "EPL-1.0",
                 licenseRes = R.raw.license_epl1,
                 url = "https://eclipse.dev/aspectj/",
-                coordinate = "org.aspectj:aspectjrt:1.8.2 — MP4Parser 运行时依赖（由 POM 传递带入）"
+                coordinate = "libs/aspectjrt-1.7.3.jar — MP4Parser runtime dependency"
             ),
             OssComponent(
                 name = "Desugar JDK Libs",

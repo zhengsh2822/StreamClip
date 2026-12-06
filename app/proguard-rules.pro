@@ -8,8 +8,8 @@
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
 
-# AndroidX
--keep class androidx.** { *; }
+# AndroidX：不能整体 -keep，否则 R8 无法移除未使用的 AndroidX 类（dex 体积膨胀）。
+# AndroidX 自身已带 consumer rules，R8 会正确处理；这里只做缺引用静音。
 -dontwarn androidx.**
 
 # Kotlin Coroutines

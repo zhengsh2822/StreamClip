@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  全局唯一字体：小米 MiSans Demibold（700）。
+
+  设计要求：全项目**只用一个字重**，层级仅通过字号区分。
+  因此把 400 / 500 / 700 三个字重全部映射到 demibold，
+  任何控件（含 Canvas 绘制的自定义 View）请求任意字重都会得到同一字形。
+-->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="MissingTranslation">
+
+    <font
+        android:font="@font/misans_demibold"
+        android:fontStyle="normal"
+        android:fontWeight="400" />
+
+    <font
+        android:font="@font/misans_demibold"
+        android:fontStyle="normal"
+        android:fontWeight="500" />
+
+    <font
+        android:font="@font/misans_demibold"
+        android:fontStyle="normal"
+        android:fontWeight="700" />
+</font-family>

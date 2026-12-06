@@ -2,12 +2,15 @@ package com.pisces312.streamclip.service
 
 import android.content.Context
 import com.arthenica.ffmpegkit.FFmpegKit
-import com.arthenica.ffmpegkit.FFmpegSession
 import com.arthenica.ffmpegkit.FFprobeKit
 import com.arthenica.ffmpegkit.ReturnCode
 import com.arthenica.ffmpegkit.StatisticsCallback
 import com.pisces312.streamclip.util.LogCollector
+import com.pisces312.streamclip.util.Mp4MetadataUtils
+import com.pisces312.streamclip.model.AudioStreamInfo
 import com.pisces312.streamclip.model.MediaInfo
+import com.pisces312.streamclip.model.VideoStreamInfo
+import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -17,31 +20,21 @@ import kotlin.coroutines.resume
 object FFmpegService {
 
     /**
-     * All FFmpeg sessions started via [executeCommand], keyed by sessionId.
-     * Value = start timestamp, used to pick the most recent one on cancel.
+     * 所有通过 [executeCommand] 启动的 FFmpeg 会话，key=sessionId，value=启动时间戳。
      *
-     * Replaces the old single `currentSessionId` field: with concurrent sessions
-     * (e.g. batch queue + a tab the user started manually) a single field was
-     * overwritten by the newest session, and a completing session cleared the
-     * id of a still-running one — both made cancelCurrentSession() miss.
+     * 旧实现只有一个 `currentSessionId` 字段：并发会话（批量队列 + 用户手动任务）时
+     * 后者会覆盖前者的 id，先完成的会话又把仍在运行的 id 清空，导致
+     * `cancelCurrentSession()` 找不到会话。现在保留全部活跃会话。
      *
-     * cancelCurrentSession() cancels the MOST RECENTLY STARTED session: the
-     * single-task cancel buttons are pressed for the task the user just started
-     * in that tab. Known limitation (same as the old behavior): if a batch task
-     * started after the user's manual task, the batch session is the most recent
-     * one. Batch-side cancellation is precise — it goes through coroutine job
-     * cancellation + invokeOnCancellation, which targets its own session id.
+     * `cancelCurrentSession()` 取消**最近启动**的那个（单任务取消按钮对应用户刚点的那次任务）。
      */
-    private val activeSessions =
-        java.util.concurrent.ConcurrentHashMap<Long, Long>()
+    private val activeSessions = java.util.concurrent.ConcurrentHashMap<Long, Long>()
 
     fun cancelCurrentSession() {
-        val latest = activeSessions.entries.maxByOrNull { it.value }
-        if (latest != null) {
-            FFmpegKit.cancel(latest.key)
-            activeSessions.remove(latest.key)
-            LogCollector.i("FFmpegService", "Cancelled session ${latest.key}")
-        }
+        val latest = activeSessions.entries.maxByOrNull { it.value } ?: return
+        FFmpegKit.cancel(latest.key)
+        activeSessions.remove(latest.key)
+        LogCollector.i("FFmpegService", "Cancelled session ${latest.key}")
     }
 
     data class Result(
@@ -83,15 +76,111 @@ object FFmpegService {
                 return null
             }
 
-            // Field mapping lives in MediaProbeParser so it can be unit-tested on the host JVM.
-            MediaProbeParser.parse(path, output)?.also {
-                LogCollector.i("FFmpegService", "probeMediaInfo: ${it.videoCodec} ${it.resolution} ${it.audioCodec} dur=${it.durationMs}ms")
+            val json = JSONObject(output)
+
+            // Parse format
+            val format = json.optJSONObject("format")
+            val durationMs = format?.optString("duration", "-1")?.toDoubleOrNull()
+                ?.let { (it * 1000).toLong() } ?: -1L
+            val formatName = format?.optString("format_name", "") ?: ""
+            val tags = format?.optJSONObject("tags") ?: JSONObject()
+
+            // Parse streams
+            val streams = json.optJSONArray("streams") ?: return null
+            var videoStream: VideoStreamInfo? = null
+            var audioStream: AudioStreamInfo? = null
+            var coverIndex = -1
+            var coverCodec = ""
+
+            for (i in 0 until streams.length()) {
+                val s = streams.getJSONObject(i)
+                val codecType = s.optString("codec_type", "")
+
+                if (codecType == "video") {
+                    // 内嵌封面会以 attached_pic 标记的视频流出现（mov 解复用器从 covr atom 合成）。
+                    // 它绝不能当成"第一条视频流"：35KB 的 mjpeg 会顶替真实视频轨，
+                    // 信息卡的宽高/编码就全错了。
+                    if (isAttachedPic(s)) {
+                        if (coverIndex < 0) {
+                            coverIndex = s.optInt("index", -1)
+                            coverCodec = s.optString("codec_name", "")
+                        }
+                        continue
+                    }
+                    if (videoStream != null) continue
+
+                    val cp = colorTag(s, "color_primaries")
+                    val ct = colorTag(s, "color_transfer")
+                    // ffprobe 的键是 `color_space`；写成 `colorspace` 能编译、
+                    // 但永远取到空串 —— "色彩空间"一行因此从不显示。
+                    val cs = colorTag(s, "color_space")
+
+                    // Rotation from side_data (display matrix in tkhd)
+                    var rotation = 0
+                    val sideDataList = s.optJSONArray("side_data_list")
+                    if (sideDataList != null) {
+                        for (j in 0 until sideDataList.length()) {
+                            val sd = sideDataList.getJSONObject(j)
+                            if (sd.has("rotation")) {
+                                rotation = sd.optInt("rotation", 0)
+                                break
+                            }
+                        }
+                    }
+
+                    videoStream = VideoStreamInfo(
+                        width = s.optInt("width", 0),
+                        height = s.optInt("height", 0),
+                        codec = s.optString("codec_name", ""),
+                        frameRate = s.optString("r_frame_rate", ""),
+                        pixelFormat = s.optString("pix_fmt", ""),
+                        bitRate = s.optString("bit_rate", "0").toLongOrNull() ?: 0L,
+                        rotation = rotation,
+                        colorPrimaries = cp,
+                        colorTransfer = ct,
+                        colorSpace = cs
+                    )
+                } else if (codecType == "audio" && audioStream == null) {
+                    audioStream = AudioStreamInfo(
+                        codec = s.optString("codec_name", ""),
+                        sampleRate = s.optInt("sample_rate", 0),
+                        bitRate = s.optString("bit_rate", "0").toLongOrNull() ?: 0L,
+                        channelLayout = s.optString("channel_layout", "")
+                    )
+                }
+            }
+
+            MediaInfo(
+                path = path,
+                durationMs = durationMs,
+                formatName = formatName,
+                formatTags = tags,
+                video = videoStream,
+                audio = audioStream,
+                mdtaTags = Mp4MetadataUtils.readMdtaTags(path),
+                coverStreamIndex = coverIndex,
+                coverCodec = coverCodec
+            ).also {
+                LogCollector.i("FFmpegService", "probeMediaInfo: ${it.videoCodec} ${it.resolution} ${it.audioCodec} dur=${it.durationMs}ms cover=${if (it.hasEmbeddedCover) it.coverCodec else "none"}")
             }
         } catch (e: Exception) {
             LogCollector.e("FFmpegService", "probeMediaInfo failed: ${e.message}")
             null
         }
     }
+
+    /**
+     * 封面流由 `disposition.attached_pic` 标记，不在流自身的字段上。
+     */
+    private fun isAttachedPic(stream: JSONObject): Boolean =
+        stream.optJSONObject("disposition")?.optInt("attached_pic", 0) == 1
+
+    /**
+     * ffprobe 对"schema 里有、文件里没写"的字段返回 `"unknown"`，
+     * UI 与"无此信息"同义，统一收敛成空串。
+     */
+    private fun colorTag(stream: JSONObject, key: String): String =
+        stream.optString(key, "").takeIf { it.isNotEmpty() && it != "unknown" } ?: ""
 
     /**
      * Execute FFmpeg command with ffmpeg-kit
@@ -188,39 +277,25 @@ object FFmpegService {
     }
 
     /**
-     * Session-tracked synchronous execution for callers that need the raw
-     * [FFmpegSession] (log output, astats parsing) instead of a [Result].
+     * 同步执行 FFmpeg 命令（阻塞，必须在 IO 线程调用），并登记到 [activeSessions] 以便取消。
      *
-     * Uses executeAsync + a latch rather than FFmpegKit.execute() so the session
-     * id is known up-front: the session is registered in activeSessions while
-     * running, making cancelCurrentSession() work for these paths too.
-     * Previously MetadataService / AudioEncoder / FFmpegWaveformLoader called
-     * FFmpegKit.execute() directly — invisible to session tracking, and
-     * AudioEncoder's own cancel() was dead code because it only captured the
-     * session AFTER the blocking execute() returned.
-     *
-     * [onSessionStarted] fires while the session is running, so callers with
-     * their own cancel path (AudioEncoder) can capture the live session.
-     *
-     * Blocking: call from a background thread only.
+     * 供元数据保存/移除封面这类"必须先拿到会话再判断结果"的 `-c copy` 重封装使用；
+     * 通过 [onSessionStarted] 可以在命令启动后立刻捕获会话。
      */
     fun executeTrackedSync(
         command: String,
-        onSessionStarted: ((FFmpegSession) -> Unit)? = null
-    ): FFmpegSession {
+        onSessionStarted: ((com.arthenica.ffmpegkit.FFmpegSession) -> Unit)? = null
+    ): com.arthenica.ffmpegkit.FFmpegSession {
         val latch = java.util.concurrent.CountDownLatch(1)
-        var completed: FFmpegSession? = null
+        var completed: com.arthenica.ffmpegkit.FFmpegSession? = null
         val session = FFmpegKit.executeAsync(command, { s ->
             completed = s
             latch.countDown()
         })
         activeSessions[session.getSessionId()] = System.currentTimeMillis()
         onSessionStarted?.invoke(session)
-        try {
-            latch.await()
-        } finally {
-            activeSessions.remove(session.getSessionId())
-        }
+        latch.await()
+        activeSessions.remove(session.getSessionId())
         return completed ?: session
     }
 
@@ -318,17 +393,34 @@ object FFmpegService {
     }
 
     /**
-     * Extract audio from video (lossless, -c:a copy)
+     * Extract audio from video.
+     *
+     * @param format 目标音频格式（AAC / MP3 / FLAC / WAV）；为 null 时按源编码无损直出（`-c:a copy`）。
+     *               指定格式且与源编码一致时同样走无损直出。
      */
     suspend fun extractAudio(
         context: Context,
         inputPath: String,
         outputPath: String,
+        format: String? = null,
         onProgress: ((Progress) -> Unit)? = null
     ): Result {
         File(outputPath).parentFile?.mkdirs()
 
-        val command = "-y -i \"$inputPath\" -vn -c:a copy \"$outputPath\""
+        val codec = when (format?.uppercase()) {
+            null, "COPY" -> "copy"
+            "AAC" -> "aac"
+            "MP3" -> "libmp3lame"
+            "FLAC" -> "flac"
+            "WAV" -> "pcm_s16le"
+            else -> "copy"
+        }
+
+        val command = if (codec == "copy") {
+            "-y -i \"$inputPath\" -vn -c:a copy \"$outputPath\""
+        } else {
+            "-y -i \"$inputPath\" -vn -c:a $codec \"$outputPath\""
+        }
         LogCollector.i("FFmpegService", "Command: $command")
         return executeCommand(command, outputPath, onProgress = onProgress)
     }

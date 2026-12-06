@@ -36,7 +36,7 @@ class FfmpegLogAdapter : RecyclerView.Adapter<FfmpegLogAdapter.ViewHolder>() {
 
         fun bind(log: FFmpegService.LogLine) {
             tvLog.text = log.text
-            tvLog.setTextColor(if (log.isError) 0xFFFF6B6B.toInt() else 0xFF00FF00.toInt())
+            tvLog.setTextColor(if (log.isError) androidx.core.content.ContextCompat.getColor(tvLog.context, com.pisces312.streamclip.R.color.lc_rose) else androidx.core.content.ContextCompat.getColor(tvLog.context, com.pisces312.streamclip.R.color.lc_ink_secondary))
         }
     }
 }

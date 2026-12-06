@@ -1,9 +1,7 @@
 package com.pisces312.streamclip.videocompressor
 
-import android.content.Context
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
-import com.pisces312.streamclip.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -24,8 +22,9 @@ data class EncoderInfo(
     val mimeType: String,
     val isHardware: Boolean
 ) {
-    fun displayName(context: Context): String {
-        val type = context.getString(if (isHardware) R.string.encoder_type_hw else R.string.encoder_type_sw)
+    override fun toString(): String {
+        // 语言中立：编码器信息给技术用户看，HW/SW 与界面上的 encoder_type_hw/sw 一致
+        val type = if (isHardware) "HW" else "SW"
         val codec = when (mimeType) {
             "video/avc" -> "H.264"
             "video/hevc" -> "H.265"

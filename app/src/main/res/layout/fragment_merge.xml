@@ -4,59 +4,131 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="16dp"
-    android:background="@color/gray_800">
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="16dp"
+    android:background="@color/lc_canvas">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnAddVideo"
+    <!-- ============ 虚线拖拽导入卡 ============
+         原版痛点：大面积纯黑留白，仅有一行蓝色小字"已选择 0 个视频"。
+         2026：顶部放置虚线导入卡并标明支持格式。 -->
+    <com.pisces312.streamclip.ui.widget.LcDropZone
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/merge_add_video"
-        app:cornerRadius="8dp" />
+        android:padding="20dp">
 
-    <TextView
-        android:id="@+id/tvVideoCount"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:textColor="@color/teal_200"
-        android:text="@string/merge_selected_none"
-        android:textSize="14sp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center_horizontal">
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recyclerView"
+            <ImageView
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:padding="9dp"
+                android:src="@drawable/ic_video"
+                android:contentDescription="@string/merge_add_clip"
+                android:background="@drawable/bg_lc_icon_button"
+                app:tint="@color/lc_blue" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                style="@style/Text.Lc.Section"
+                android:text="@string/merge_drop_title" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                style="@style/Text.Lc.BodySecondary"
+                android:text="@string/merge_drop_hint" />
+
+            <com.pisces312.streamclip.ui.widget.LcSecondaryButton
+                android:id="@+id/btnAddVideo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:minHeight="@dimen/button_compact_height"
+                android:textColor="@color/lc_blue"
+                android:text="@string/merge_add_clip" />
+        </LinearLayout>
+    </com.pisces312.streamclip.ui.widget.LcDropZone>
+
+    <!-- ============ 待合并队列卡片 ============
+         带序号徽章、时长、体积与单条移除按钮（见 item_batch_video.xml） -->
+    <com.pisces312.streamclip.ui.widget.LcCard
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="16dp" />
+        android:layout_marginTop="12dp"
+        android:padding="14dp">
 
-    <com.google.android.material.button.MaterialButton
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="10dp">
+
+                <TextView
+                    android:id="@+id/tvQueueTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    style="@style/Text.Lc.Section"
+                    android:text="@string/merge_queue_title" />
+
+                <TextView
+                    android:id="@+id/tvVideoCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    style="@style/Text.Lc.BodySecondary"
+                    android:text="@string/merge_queue_empty" />
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/recyclerView"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:clipToPadding="false" />
+        </LinearLayout>
+    </com.pisces312.streamclip.ui.widget.LcCard>
+
+    <!-- ============ 主 CTA：动态显示片段数量 ============ -->
+    <com.pisces312.streamclip.ui.widget.LcPrimaryButton
         android:id="@+id/btnExecute"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="12dp"
         android:text="@string/execute"
-        android:enabled="false"
-        app:cornerRadius="8dp" />
+        android:enabled="false" />
 
     <ProgressBar
         android:id="@+id/progressBar"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="12dp"
+        android:indeterminateTint="@color/lc_blue"
         android:visibility="gone" />
 
-    <!-- 底部状态栏 -->
     <TextView
         android:id="@+id/tvStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:padding="8dp"
-        android:background="@color/gray_700"
-        android:textColor="#AAAAAA"
-        android:textSize="11sp"
+        android:padding="12dp"
+        style="@style/Text.Lc.BodySecondary"
         android:ellipsize="middle"
         android:singleLine="true"
         android:visibility="gone" />

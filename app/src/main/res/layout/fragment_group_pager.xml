@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  组容器：只承载组内子页面。
+
+  顶部 tab 已上提到 MainActivity 的悬浮顶栏（activity_main 的 headerTabStrip）——
+  它必须和标题栏一起浮在内容之上，才能做到「内容从 tab 下方穿过、被顶栏雾面吃掉」。
+  若把 tab 留在这里占位，悬浮顶栏会把它整个盖住（历史踩坑）。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/innerPager"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+</FrameLayout>

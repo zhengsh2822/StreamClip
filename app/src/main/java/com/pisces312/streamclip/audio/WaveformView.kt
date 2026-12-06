@@ -10,6 +10,7 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.squircle.textSizePx
 
 /**
  * 波形可视化 View，参考 Ringdroid 的 WaveformView。
@@ -61,7 +62,7 @@ class WaveformView @JvmOverloads constructor(
         color = context.getColor(R.color.waveform_playback)
     }
     private val timecodePaint = Paint().apply {
-        textSize = 12f
+        textSize = context.textSizePx(R.dimen.text_caption)
         isAntiAlias = true
         color = context.getColor(R.color.waveform_timecode)
         setShadowLayer(2f, 1f, 1f, context.getColor(R.color.waveform_timecode_shadow))

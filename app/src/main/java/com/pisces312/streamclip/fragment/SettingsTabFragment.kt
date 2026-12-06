@@ -14,6 +14,8 @@ import androidx.fragment.app.Fragment
 import com.pisces312.streamclip.LogActivity
 import com.pisces312.streamclip.MainActivity
 import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.LcToast
+import com.pisces312.streamclip.ui.LcAlert
 import com.pisces312.streamclip.databinding.FragmentSettingsTabBinding
 import com.pisces312.streamclip.ui.TabOrderActivity
 import com.pisces312.streamclip.util.LocaleHelper
@@ -36,9 +38,9 @@ class SettingsTabFragment : Fragment() {
                     SettingsManager.setCustomOutputPath(requireContext(), filePath)
                     SettingsManager.setUseSourceDir(requireContext(), false)
                     updateUi()
-                    Toast.makeText(requireContext(), R.string.dir_selected, Toast.LENGTH_SHORT).show()
+                    LcToast.show(requireContext(), requireContext().getString(R.string.dir_selected))
                 } else {
-                    Toast.makeText(requireContext(), R.string.dir_parse_failed, Toast.LENGTH_SHORT).show()
+                    LcToast.show(requireContext(), requireContext().getString(R.string.dir_parse_failed))
                 }
             }
         }
@@ -52,13 +54,11 @@ class SettingsTabFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val mainActivity = activity as? MainActivity
-
         updateUi()
 
         // 捐赠
         binding.layoutDonate.setOnClickListener {
-            mainActivity?.showDonateDialog()
+            com.pisces312.streamclip.ui.CommonDialogs.showDonate(requireActivity())
         }
 
         // 功能排序
@@ -67,18 +67,18 @@ class SettingsTabFragment : Fragment() {
         }
 
         // 使用原视频目录
-        binding.switchUseSourceDir.setOnCheckedChangeListener { _, isChecked ->
+        binding.rowUseSourceDir.switch.onCheckedChange = { isChecked ->
             SettingsManager.setUseSourceDir(requireContext(), isChecked)
             updateUi()
         }
 
         // 添加时间戳
-        binding.switchAddTimestamp.setOnCheckedChangeListener { _, isChecked ->
+        binding.rowAddTimestamp.switch.onCheckedChange = { isChecked ->
             SettingsManager.setAddTimestamp(requireContext(), isChecked)
         }
 
         // 执行时保持常亮
-        binding.switchKeepScreenOn.setOnCheckedChangeListener { _, isChecked ->
+        binding.rowKeepScreenOn.switch.onCheckedChange = { isChecked ->
             SettingsManager.setKeepScreenOn(requireContext(), isChecked)
         }
 
@@ -106,17 +106,27 @@ class SettingsTabFragment : Fragment() {
         }
 
         // 帮助
-        binding.layoutHelp.setOnClickListener { mainActivity?.showGuideDialog() }
+        binding.layoutHelp.setOnClickListener {
+            com.pisces312.streamclip.ui.CommonDialogs.showGuide(requireActivity())
+        }
 
         // 关于
-        binding.layoutAbout.setOnClickListener { mainActivity?.showAboutDialog() }
+        binding.layoutAbout.setOnClickListener {
+            com.pisces312.streamclip.ui.CommonDialogs.showAbout(requireActivity())
+        }
     }
 
     private fun updateUi() {
         val context = requireContext()
-        binding.switchUseSourceDir.isChecked = SettingsManager.isUseSourceDir(context)
-        binding.switchAddTimestamp.isChecked = SettingsManager.isAddTimestamp(context)
-        binding.switchKeepScreenOn.isChecked = SettingsManager.isKeepScreenOn(context)
+        binding.rowUseSourceDir.switch.setChecked(
+            SettingsManager.isUseSourceDir(context), animate = false, notify = false
+        )
+        binding.rowAddTimestamp.switch.setChecked(
+            SettingsManager.isAddTimestamp(context), animate = false, notify = false
+        )
+        binding.rowKeepScreenOn.switch.setChecked(
+            SettingsManager.isKeepScreenOn(context), animate = false, notify = false
+        )
 
         val path = when {
             SettingsManager.isUseSourceDir(context) -> getString(R.string.same_as_source)
@@ -128,7 +138,8 @@ class SettingsTabFragment : Fragment() {
         binding.layoutCustomDir.visibility = if (useSourceDir) View.GONE else View.VISIBLE
 
         val cacheSize = SettingsManager.getCacheSize(context)
-        binding.tvClearCache.text = "${getString(R.string.clear_cache)}（${getString(R.string.cache_size, SettingsManager.formatSize(cacheSize))}）"
+        binding.layoutClearCache.value =
+            SettingsManager.formatSize(cacheSize)
 
         updateLanguageDisplay()
     }
@@ -140,7 +151,7 @@ class SettingsTabFragment : Fragment() {
             LocaleHelper.LANGUAGE_EN -> getString(R.string.language_en)
             else -> getString(R.string.language_follow_system)
         }
-        binding.tvLanguageValue.text = displayText
+        binding.layoutLanguage.value = displayText
     }
 
     private fun showLanguageDialog() {
@@ -153,34 +164,36 @@ class SettingsTabFragment : Fragment() {
         val currentLanguage = LocaleHelper.getLanguage(requireContext())
         val checkedItem = values.indexOf(currentLanguage).coerceAtLeast(0)
 
-        AlertDialog.Builder(requireContext())
-            .setTitle(R.string.language)
-            .setSingleChoiceItems(options, checkedItem) { dialog, which ->
-                val selected = values[which]
-                if (selected != LocaleHelper.getLanguage(requireContext())) {
-                    LocaleHelper.setLanguage(requireContext(), selected)
-                    requireActivity().recreate()
-                }
-                dialog.dismiss()
+        LcAlert.showSingleChoice(
+            context = requireContext(),
+            title = getString(R.string.language),
+            items = options.toList(),
+            selectedIndex = checkedItem
+        ) { which ->
+            val selected = values[which]
+            if (selected != LocaleHelper.getLanguage(requireContext())) {
+                LocaleHelper.setLanguage(requireContext(), selected)
+                requireActivity().recreate()
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        }
     }
 
     private fun showClearCacheDialog() {
         val context = requireContext()
         val cacheSize = SettingsManager.getCacheSize(context)
 
-        AlertDialog.Builder(context)
-            .setTitle(R.string.clear_cache)
-            .setMessage(getString(R.string.clear_cache_confirm, SettingsManager.formatSize(cacheSize)))
-            .setPositiveButton(R.string.clear) { _, _ ->
+        LcAlert.show(
+            context = requireContext(),
+            title = getString(R.string.clear_cache),
+            message = getString(R.string.clear_cache_confirm, SettingsManager.formatSize(cacheSize)),
+            positive = getString(R.string.clear),
+            negative = getString(R.string.cancel),
+            onPositive = {
                 SettingsManager.clearCache(context)
                 updateUi()
-                Toast.makeText(context, R.string.cache_cleared, Toast.LENGTH_SHORT).show()
+                LcToast.show(context, getString(R.string.cache_cleared))
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        )
     }
 
     private fun uriToFilepath(uri: Uri): String? {

@@ -1,34 +1,105 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
-    <color name="black">#FF000000</color>
+    <!--
+        轻剪辑 LightClip · 2026 设计系统色彩 Token
+        方向：晨光通透 · 轻盈呼吸感（Light &amp; Airy Neo-Bento）
+        配比黄金法则：60% 晨雾画布 · 30% 纯白 Bento 卡 · 10% 晴空蓝/薄荷绿点缀
+        全部为浅色（日间）单主题，无深色残留。
+    -->
+
+    <!-- ========== 0. 应用图标 ========== -->
+    <!-- 自适应图标背景层：取自 logo 四角底色，与前景图案边缘无缝衔接 -->
+    <color name="ic_launcher_background">#44BAF9</color>
+
+    <!-- ========== 1. 画布与容器（60% + 30%） ========== -->
+    <!-- 晨雾画布底：全局页面背景 -->
+    <color name="lc_canvas">#F4F4F4</color>
+    <!-- 顶栏渐变终点：与画布**同色**但全透明。
+         不能用 @android:color/transparent（透明黑），否则渐变向黑插值、浅色主题下拖出一条灰边。 -->
+    <color name="lc_canvas_fade">#00F4F4F4</color>
+    <!-- 顶栏渐变中段：画布同色、约 70% 不透明（标题行位置的过渡档） -->
+    <color name="lc_canvas_fade_mid">#B3F4F4F4</color>
+    <!-- 卡片底色：比纯白边框暗一档，白边框才会成为可见的高光边（青龙 CapsuleGlowCard 做法） -->
+    <color name="lc_card">#F7F7F7</color>
+    <!-- 卡片 1px 纯白高光描边 -->
+    <color name="lc_card_border">#FFFFFF</color>
+    <!-- 导航胶囊滑块（浅灰微光） -->
+    <!-- 导航胶囊底色：纯白不透明（卡片已改浅灰 #F7F7F7，两者需区分） -->
+    <color name="lc_nav_bg">#FFFFFF</color>
+    <color name="lc_nav_thumb">#2EAEAEB2</color>
+    <!-- 轻提示：浅色主题为白色胶囊 + 深墨字（跟随主题，靠边框与阴影区分层次） -->
+    <color name="lc_toast_bg">#FFFFFF</color>
+    <color name="lc_toast_text">#0F172A</color>
+    <!-- 导航胶囊阴影（浅底上需要足够深才看得出浮起） -->
+    <color name="lc_nav_shadow_spot">#3D0F172A</color>
+    <color name="lc_nav_shadow_ambient">#240F172A</color>
+    <!-- 导航胶囊描边 -->
+    <color name="lc_nav_stroke">#FFFFFF</color>
+    <!-- 云絮浅灰：分段器 / 导航底槽 / 内嵌槽 -->
+    <color name="lc_inset">#EEF2F8</color>
+    <!-- 更浅的内嵌底（参数行 hover / 队列项） -->
+    <color name="lc_inset_soft">#F8FAFC</color>
+    <!-- 分段控制器：轨道=默认态（白），滑块=选中态（浅灰），对齐顶部胶囊导航的"白底+灰滑块" -->
+    <color name="lc_segment_track">#FFFFFF</color>
+    <color name="lc_segment_thumb">#E6EBF3</color>
+
+    <!-- ========== 2. 文字（深岩 / 雾岩） ========== -->
+    <color name="lc_ink_primary">#0F172A</color>
+    <color name="lc_ink_secondary">#64748B</color>
+    <color name="lc_ink_muted">#94A3B8</color>
+    <color name="lc_ink_on_accent">#FFFFFF</color>
+
+    <!-- ========== 3. 晴空蓝主色（10% 点缀） ========== -->
+    <color name="lc_blue">#399EEE</color>
+    <color name="lc_blue_pressed">#2D87D4</color>
+    <color name="lc_sky">#0EA5E9</color>
+    <!-- 冰川浅蓝：参数值胶囊 / 选中底色 / 徽章底 -->
+    <color name="lc_blue_soft">#EFF7FD</color>
+    <color name="lc_sky_soft">#E0F2FE</color>
+
+    <!-- ========== 4. 语义状态色 ========== -->
+    <!-- 薄荷就绪绿：无损标识 / 就绪状态 -->
+    <color name="lc_mint">#10B981</color>
+    <color name="lc_mint_soft">#ECFDF5</color>
+    <color name="lc_amber">#F59E0B</color>
+    <color name="lc_amber_soft">#FFFBEB</color>
+    <color name="lc_rose">#F43F5E</color>
+    <color name="lc_rose_soft">#FFF1F2</color>
+
+    <!-- ========== 5. 描边 / 分割线 / 阴影 ========== -->
+    <!-- 1px rgba(15,23,42,0.07) 极轻描边 -->
+    <color name="lc_border">#120F172A</color>
+    <!-- rgba(15,23,42,0.09) 次级按钮描边 -->
+    <color name="lc_border_strong">#170F172A</color>
+    <!-- rgba(15,23,42,0.06) 列表分割线 -->
+    <color name="lc_divider">#0F0F172A</color>
+    <!-- 开关关闭态轨道 -->
+    <color name="lc_switch_off">#E2E8F0</color>
+    <!-- 水波纹 -->
+    <color name="lc_ripple">#140F172A</color>
+
+    <!-- ========== 6. 毛玻璃 / 遮罩 ========== -->
+    <!-- 底部状态栏半透明白底 rgba(255,255,255,0.82) -->
+    <color name="lc_glass">#D1FFFFFF</color>
+    <color name="lc_glass_border">#0F0F172A</color>
+    <color name="lc_scrim">#400F172A</color>
+
+    <!-- ========== 7. 波形编辑器（浅色适配） ========== -->
+    <color name="waveform_grid">#E2E8F0</color>
+    <color name="waveform_selected">#2563EB</color>
+    <color name="waveform_unselected">#94A3B8</color>
+    <color name="waveform_unselected_bkgnd">#EEF2F8</color>
+    <color name="waveform_border">#CBD5E1</color>
+    <color name="waveform_playback">#F59E0B</color>
+    <color name="waveform_timecode">#0F172A</color>
+    <color name="waveform_timecode_shadow">#00FFFFFF</color>
+    <color name="waveform_scrollbar_track">#1464748B</color>
+    <color name="waveform_scrollbar_thumb">#CC94A3B8</color>
+    <color name="waveform_highlight">#332563EB</color>
+    <color name="waveform_highlight_border">#2563EB</color>
+
+    <!-- ========== 8. 基础色 ========== -->
     <color name="white">#FFFFFFFF</color>
-    <color name="gray_400">#FFBDBDBD</color>
-    <color name="gray_500">#FF9E9E9E</color>
-    <color name="gray_600">#FF757575</color>
-    <color name="gray_700">#FF616161</color>
-    <color name="gray_800">#FF424242</color>
-    <color name="gray_900">#FF212121</color>
-
-    <!-- Waveform colors -->
-    <color name="waveform_grid">#FF1F1F1F</color>
-    <color name="waveform_selected">#FF03DAC5</color>
-    <color name="waveform_unselected">#FF555555</color>
-    <color name="waveform_unselected_bkgnd">#FF2A2A2A</color>
-    <color name="waveform_border">#FFCCCCCC</color>
-    <color name="waveform_playback">#FFFF5722</color>
-    <color name="waveform_timecode">#FFDDDDDD</color>
-    <color name="waveform_timecode_shadow">#FF000000</color>
-
-    <!-- Scrollbar colors -->
-    <color name="waveform_scrollbar_track">#22FFFFFF</color>
-    <color name="waveform_scrollbar_thumb">#CCB2DFDB</color>
-
-    <!-- Selection highlight colors -->
-    <color name="waveform_highlight">#33B2DFDB</color>
-    <color name="waveform_highlight_border">#B2DFDB</color>
+    <color name="black">#FF000000</color>
+    <color name="transparent">#00000000</color>
 </resources>

@@ -1,149 +1,169 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  FFmpeg 日志弹窗（对齐上游原版布局）
+  - 整个面板高度由代码给定（屏幕高约 80%），日志区用 weight 填满剩余空间：
+    日志为空时也不会把面板"撑长/塌缩"，日志很多时只在日志区内部滚动；
+  - 命令区固定 100dp 内部滚动，避免超长命令挤掉日志区；
+  - 按钮固定在底部，不参与滚动。
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="16dp"
-    android:background="#1a1a1a">
+    android:padding="18dp"
+    android:background="@color/lc_card">
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        style="@style/Text.Lc.Section"
         android:text="@string/ffmpeg_command_title"
-        android:textStyle="bold"
-        android:textSize="14sp"
-        android:textColor="#FFFFFF"
-        android:layout_marginBottom="4dp" />
+        android:layout_marginBottom="6dp" />
 
-    <TextView
-        android:id="@+id/tvCommand"
+    <com.pisces312.streamclip.ui.widget.LcInset
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="#2D2D2D"
-        android:padding="8dp"
-        android:textIsSelectable="true"
-        android:textSize="12sp"
-        android:fontFamily="monospace"
-        android:textColor="#FFFFFF"
-        android:breakStrategy="simple" />
+        android:layout_height="100dp"
+        android:padding="10dp">
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scrollbars="vertical">
+
+            <TextView
+                android:id="@+id/tvCommand"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textIsSelectable="true"
+                android:textSize="@dimen/text_caption"
+                android:fontFamily="monospace"
+                android:textColor="@color/lc_ink_primary"
+                android:breakStrategy="simple" />
+        </ScrollView>
+    </com.pisces312.streamclip.ui.widget.LcInset>
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        style="@style/Text.Lc.Section"
         android:text="@string/task_monitor"
-        android:textStyle="bold"
-        android:textSize="14sp"
-        android:textColor="#FFFFFF"
-        android:layout_marginTop="12dp"
-        android:layout_marginBottom="4dp" />
+        android:layout_marginTop="14dp"
+        android:layout_marginBottom="6dp" />
 
     <!-- 进度条区域 -->
-    <LinearLayout
+    <com.pisces312.streamclip.ui.widget.LcInset
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="8dp"
-        android:background="#2D2D2D">
+        android:padding="12dp">
 
-        <!-- 进度条和百分比 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:orientation="vertical">
 
-            <ProgressBar
-                android:id="@+id/progressBar"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:max="100"
-                android:progress="0" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-            <TextView
-                android:id="@+id/tvPercent"
-                android:layout_width="wrap_content"
+                <ProgressBar
+                    android:id="@+id/progressBar"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="100"
+                    android:progress="0"
+                    android:progressTint="@color/lc_blue"
+                    android:progressBackgroundTint="@color/lc_switch_off" />
+
+                <TextView
+                    android:id="@+id/tvPercent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0%"
+                    style="@style/Text.Lc.Value"
+                    android:textStyle="bold"
+                    android:textColor="@color/lc_ink_primary"
+                    android:layout_marginStart="8dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="0%"
-                android:textSize="14sp"
-                android:textColor="#FFFFFF"
-                android:layout_marginStart="8dp" />
+                android:orientation="horizontal"
+                android:layout_marginTop="6dp">
+
+                <TextView
+                    android:id="@+id/tvTimeInfo"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/progress_time_placeholder"
+                    style="@style/Text.Lc.BodySecondary" />
+
+                <TextView
+                    android:id="@+id/tvOutputSize"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/progress_output_placeholder"
+                    style="@style/Text.Lc.BodySecondary" />
+            </LinearLayout>
         </LinearLayout>
-
-        <!-- 时间和文件大小信息 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="4dp">
-
-            <TextView
-                android:id="@+id/tvTimeInfo"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/progress_time_placeholder"
-                android:textSize="12sp"
-                android:textColor="#AAAAAA" />
-
-            <TextView
-                android:id="@+id/tvOutputSize"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/progress_output_placeholder"
-                android:textSize="12sp"
-                android:textColor="#AAAAAA" />
-        </LinearLayout>
-    </LinearLayout>
+    </com.pisces312.streamclip.ui.widget.LcInset>
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        style="@style/Text.Lc.Section"
         android:text="@string/realtime_logs"
-        android:textStyle="bold"
-        android:textSize="14sp"
-        android:textColor="#FFFFFF"
-        android:layout_marginTop="12dp"
-        android:layout_marginBottom="4dp" />
+        android:layout_marginTop="14dp"
+        android:layout_marginBottom="6dp" />
 
-    <ScrollView
+    <!-- 日志区：吃掉剩余高度，内部滚动（不再让内容自己决定面板高度） -->
+    <com.pisces312.streamclip.ui.widget.LcInset
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="#1a1a1a"
-        android:padding="8dp">
+        android:padding="10dp">
 
-        <TextView
-            android:id="@+id/tvLogs"
+        <ScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textSize="11sp"
-            android:fontFamily="monospace"
-            android:textColor="#00FF00"
-            android:textIsSelectable="true"
-            android:breakStrategy="simple" />
-    </ScrollView>
+            android:layout_height="match_parent"
+            android:scrollbars="vertical">
 
+            <TextView
+                android:id="@+id/tvLogs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="@dimen/text_caption"
+                android:fontFamily="monospace"
+                android:textColor="@color/lc_ink_secondary"
+                android:textIsSelectable="true"
+                android:breakStrategy="simple" />
+        </ScrollView>
+    </com.pisces312.streamclip.ui.widget.LcInset>
+
+    <!-- 按钮固定在底部，不参与滚动 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:layout_marginTop="12dp">
+        android:layout_marginTop="14dp">
 
-        <Button
+        <com.pisces312.streamclip.ui.widget.LcSecondaryButton
             android:id="@+id/btnCopy"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/copy_logs"
-            style="?attr/materialButtonOutlinedStyle" />
+            android:text="@string/copy_logs" />
 
         <Space
             android:layout_width="12dp"
             android:layout_height="wrap_content" />
 
-        <Button
+        <com.pisces312.streamclip.ui.widget.LcPrimaryButton
             android:id="@+id/btnCancel"
             android:layout_width="0dp"
             android:layout_height="wrap_content"

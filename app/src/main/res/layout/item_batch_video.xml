@@ -1,28 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 批量队列项：云絮浅灰底 + G2 连续圆角（2026 设计系统，替代旧 bg_ios_list_card） -->
+<com.pisces312.streamclip.ui.widget.LcInset
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:padding="12dp"
-    android:gravity="center_vertical"
-    android:background="@color/gray_700">
+    android:layout_marginBottom="8dp"
+    android:padding="14dp">
 
-    <TextView
-        android:id="@+id/tvVideoUri"
-        android:layout_width="0dp"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:textColor="@color/white"
-        android:textSize="14sp"
-        android:ellipsize="middle"
-        android:singleLine="true" />
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
 
-    <ImageButton
-        android:id="@+id/btnRemove"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:src="@android:drawable/ic_delete"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/remove" />
+        <TextView
+            android:id="@+id/tvVideoUri"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/lc_ink_primary"
+            android:textSize="@dimen/text_body"
+            android:fontFamily="@font/font_misans"
+            android:includeFontPadding="false"
+            android:ellipsize="middle"
+            android:singleLine="true" />
 
-</LinearLayout>
+        <ImageButton
+            android:id="@+id/btnRemove"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:padding="6dp"
+            android:src="@drawable/ic_status_delete"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/remove"
+            android:tint="@color/lc_rose" />
+    </LinearLayout>
+</com.pisces312.streamclip.ui.widget.LcInset>

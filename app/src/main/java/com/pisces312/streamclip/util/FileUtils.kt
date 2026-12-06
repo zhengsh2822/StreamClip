@@ -205,12 +205,19 @@ object FileUtils {
     /**
      * Get output directory for processed files
      */
-    fun getOutputDir(context: Context): File {
-        val dir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "StreamClip")
+    /**
+     * 获取输出目录：Download/StreamClip/<模块>/
+     *
+     * 按模块分文件夹（Extract / Compress / Merge / Trim / AudioEditor / CustomCommand），
+     * 便于用户在系统下载目录里直接找到对应功能的输出。
+     */
+    fun getOutputDir(context: Context, module: String = "Common"): File {
+        val base = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "StreamClip")
         } else {
-            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "StreamClip")
+            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "StreamClip")
         }
+        val dir = File(base, module)
         dir.mkdirs()
         return dir
     }
@@ -218,9 +225,9 @@ object FileUtils {
     /**
      * Get output directory for audio files
      */
-    fun getAudioOutputDir(context: Context): File {
+    fun getAudioOutputDir(context: Context, module: String = "Extract"): File {
         val dir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "StreamClip")
+            File(File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "StreamClip"), module)
         } else {
             File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "StreamClip")
         }

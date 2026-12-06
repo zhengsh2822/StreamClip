@@ -1,6 +1,7 @@
 package com.pisces312.streamclip.fragment
 
 import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.LcToast
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -19,6 +20,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.pisces312.streamclip.databinding.FragmentTrim2Binding
 import com.pisces312.streamclip.service.FFmpegService
 import com.pisces312.streamclip.util.FileUtils
+import com.pisces312.streamclip.util.ResultDialogHelper
 import com.pisces312.streamclip.util.SettingsManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -123,11 +125,11 @@ class Trim2Fragment : Fragment() {
         if (pathResult != null) {
             binding.tvStatus.visibility = View.VISIBLE
             if (pathResult.isDirectRead) {
-                binding.tvStatus.text = "✅ 直读: ${pathResult.path}"
-                binding.tvStatus.setTextColor(0xFF4CAF50.toInt())
+                binding.tvStatus.text = getString(R.string.status_direct_read, pathResult.path)
+                binding.tvStatus.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), com.pisces312.streamclip.R.color.lc_mint))
             } else {
-                binding.tvStatus.text = "⚠️ 缓存: ${java.io.File(pathResult.path).name} (已复制)"
-                binding.tvStatus.setTextColor(0xFFFF9800.toInt())
+                binding.tvStatus.text = getString(R.string.status_cache, java.io.File(pathResult.path).name)
+                binding.tvStatus.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), com.pisces312.streamclip.R.color.lc_amber))
             }
             // 读取原文件时间戳
             sourceFileTimes = FileUtils.readFileTimes(pathResult.path)
@@ -135,8 +137,8 @@ class Trim2Fragment : Fragment() {
     }
 
     private fun updateOutputStatus(outputFile: java.io.File) {
-        binding.tvStatus.text = "📁 输出: ${outputFile.absolutePath}"
-        binding.tvStatus.setTextColor(0xFF2196F3.toInt())
+        binding.tvStatus.text = getString(R.string.status_output, outputFile.absolutePath)
+        binding.tvStatus.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), com.pisces312.streamclip.R.color.lc_blue))
     }
 
     private fun loadVideo(uri: Uri) {
@@ -173,11 +175,15 @@ class Trim2Fragment : Fragment() {
 
         val fileName = getFileName(uri)
         binding.tvFileName.text = fileName
+
+        // 载入后隐藏虚线空状态，显示播放器
+        binding.emptyPreview.visibility = View.GONE
+        binding.playerView.visibility = View.VISIBLE
     }
 
     private fun executeTrim() {
         val uri = selectedVideoUri ?: run {
-            Toast.makeText(requireContext(), getString(R.string.please_select_video), Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), getString(R.string.please_select_video))
             return
         }
 
@@ -186,7 +192,7 @@ class Trim2Fragment : Fragment() {
         val endMs = values[1]
 
         if (endMs - startMs < 1000) {
-            Toast.makeText(requireContext(), getString(R.string.trim_duration_at_least_1s), Toast.LENGTH_SHORT).show()
+            LcToast.show(requireContext(), getString(R.string.trim_duration_at_least_1s))
             return
         }
 
@@ -199,7 +205,7 @@ class Trim2Fragment : Fragment() {
 
             val pathResult = FileUtils.getPathResultFromUri(requireContext(), uri) ?: run {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(requireContext(), getString(R.string.cannot_read_file), Toast.LENGTH_SHORT).show()
+                    LcToast.show(requireContext(), getString(R.string.cannot_read_file))
                     binding.progressBar.visibility = View.GONE
                     binding.btnExecute.isEnabled = true
                     requireActivity().window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -209,7 +215,7 @@ class Trim2Fragment : Fragment() {
 
             val inputPath = pathResult.path
             val sourceFile = java.io.File(inputPath)
-            val outputDir = SettingsManager.getOutputDir(requireContext(), sourceFile)
+            val outputDir = SettingsManager.getOutputDir(requireContext(), sourceFile, "Trim")
             val outputName = SettingsManager.getOutputFileName(
                 requireContext(),
                 sourceFile.name,
@@ -240,11 +246,15 @@ class Trim2Fragment : Fragment() {
                         FileUtils.applyFileTimes(outputFile.absolutePath, creation, modified)
                     }
                     updateOutputStatus(outputFile)
-                    Toast.makeText(requireContext(), getString(R.string.trim_complete, outputFile.name), Toast.LENGTH_LONG).show()
+                    ResultDialogHelper.show(
+                        requireContext(),
+                        getString(R.string.result_dialog_title),
+                        outputFile
+                    )
                 } else {
                     val errorMsg = result.error ?: getString(R.string.trim_unknown_error)
                     android.util.Log.e("Trim2Fragment", "Trim failed: $errorMsg")
-                    Toast.makeText(requireContext(), getString(R.string.failed, errorMsg), Toast.LENGTH_LONG).show()
+                    LcToast.show(requireContext(), getString(R.string.failed, errorMsg))
                 }
             }
         }
