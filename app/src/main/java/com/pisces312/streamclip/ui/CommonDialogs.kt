@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import com.pisces312.streamclip.BuildConfig
 import com.pisces312.streamclip.R
 import com.pisces312.streamclip.ui.squircle.textSizeSp
+import com.pisces312.streamclip.util.UpdateChecker
 
 /**
  * 通用弹窗：使用帮助 / 捐赠 / 关于 / 许可证。
@@ -60,7 +61,7 @@ object CommonDialogs {
     fun showDonate(activity: Activity) {
         if (BuildConfig.DISTRIBUTION == "store") {
             activity.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/pisces312/StreamClip"))
+                Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.REPO_URL))
             )
             return
         }
@@ -164,13 +165,13 @@ object CommonDialogs {
         }
 
         layout.addView(AppCompatTextView(activity).apply {
-            text = "GitHub: https://github.com/pisces312/StreamClip"
+            text = "GitHub: ${UpdateChecker.REPO_URL}"
             setTextIsSelectable(true)
             setTextColor(ContextCompat.getColor(context, R.color.lc_blue))
             paint.isUnderlineText = true
             setOnClickListener {
                 activity.startActivity(
-                    Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/pisces312/StreamClip"))
+                    Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.REPO_URL))
                 )
             }
         })

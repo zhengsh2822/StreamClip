@@ -158,10 +158,14 @@ fun View.applySquircle(
     stateListAnimator = null
 
     // 环境阴影：elevation + 自定义颜色（API 28+）
-    if (shadowColor != Color.TRANSPARENT && shadowBlur > 0f && shadowDy > 0f &&
+    //
+    // 注意：elevation 不接受负值，所以这里取 shadowDy 的绝对值。
+    // 早期版本用 `shadowDy > 0f` 做判定，调用方一旦传负数（曾有"向上投影"的想法）
+    // 阴影就会被**静默置 0**，表现为弹窗/卡片完全没有层次感。
+    if (shadowColor != Color.TRANSPARENT && shadowBlur > 0f &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
     ) {
-        elevation = shadowDy
+        elevation = kotlin.math.abs(shadowDy)
         outlineSpotShadowColor = shadowColor
         outlineAmbientShadowColor = shadowColor
     } else {

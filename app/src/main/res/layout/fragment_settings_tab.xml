@@ -188,6 +188,19 @@
                     android:layout_width="match_parent"
                     android:layout_height="1dp" />
 
+                <!-- 检查更新（GitHub Releases） -->
+                <com.pisces312.streamclip.ui.widget.LcParamRow
+                    android:id="@+id/layoutCheckUpdate"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:lcLabel="@string/check_update"
+                    app:lcIcon="@drawable/ic_update"
+                    app:lcShowChevron="true" />
+
+                <com.pisces312.streamclip.ui.widget.LcDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp" />
+
                 <!-- 关于 -->
                 <com.pisces312.streamclip.ui.widget.LcParamRow
                     android:id="@+id/layoutAbout"

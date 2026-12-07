@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.pisces312.streamclip.LogActivity
 import com.pisces312.streamclip.MainActivity
 import com.pisces312.streamclip.R
@@ -21,6 +22,8 @@ import com.pisces312.streamclip.ui.TabOrderActivity
 import com.pisces312.streamclip.util.LocaleHelper
 import com.pisces312.streamclip.util.LogCollector
 import com.pisces312.streamclip.util.SettingsManager
+import com.pisces312.streamclip.util.UpdateChecker
+import kotlinx.coroutines.launch
 
 class SettingsTabFragment : Fragment() {
 
@@ -110,9 +113,64 @@ class SettingsTabFragment : Fragment() {
             com.pisces312.streamclip.ui.CommonDialogs.showGuide(requireActivity())
         }
 
+        // 检查更新
+        binding.layoutCheckUpdate.setOnClickListener {
+            checkForUpdate()
+        }
+
         // 关于
         binding.layoutAbout.setOnClickListener {
             com.pisces312.streamclip.ui.CommonDialogs.showAbout(requireActivity())
+        }
+    }
+
+    /**
+     * 检查更新：请求分支仓库的最新 Release，与当前 versionName 比较。
+     *
+     * 检查期间把状态写进参数行的 value 位并禁用点击（防连点重复请求）；
+     * 结束后恢复可点击。失败只提示"稍后重试"，具体原因写运行日志，
+     * 不把 HTTP 状态码这类技术细节抛给用户。
+     */
+    private fun checkForUpdate() {
+        val ctx = requireContext()
+        val current = try {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty()
+        } catch (e: Exception) {
+            ""
+        }
+        binding.layoutCheckUpdate.value = getString(R.string.checking_update)
+        binding.layoutCheckUpdate.isEnabled = false
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = UpdateChecker.check(current)
+            val b = _binding ?: return@launch
+            b.layoutCheckUpdate.isEnabled = true
+            b.layoutCheckUpdate.value = ""
+
+            when (result) {
+                is UpdateChecker.Result.Available -> {
+                    b.layoutCheckUpdate.value =
+                        getString(R.string.update_available_value, result.version)
+                    LcAlert.show(
+                        context = ctx,
+                        title = getString(R.string.update_available_title),
+                        message = getString(R.string.update_available_message, current, result.version),
+                        positive = getString(R.string.update_download),
+                        negative = getString(R.string.update_later),
+                        onPositive = {
+                            // 有 APK 附件就直链下载，否则回落到 Release 页面
+                            UpdateChecker.openUrl(ctx, result.apkUrl ?: result.pageUrl)
+                        }
+                    )
+                }
+                UpdateChecker.Result.UpToDate -> {
+                    LcToast.show(ctx, getString(R.string.update_up_to_date))
+                }
+                is UpdateChecker.Result.Failed -> {
+                    LogCollector.w("Update", "check failed: ${result.message}")
+                    LcToast.show(ctx, getString(R.string.update_check_failed))
+                }
+            }
         }
     }
 

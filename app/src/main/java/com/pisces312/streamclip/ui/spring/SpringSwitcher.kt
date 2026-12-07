@@ -3,6 +3,8 @@ package com.pisces312.streamclip.ui.spring
 import android.view.View
 import android.view.ViewGroup
 import com.pisces312.streamclip.ui.squircle.dp
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * 内容切换器：多个面板叠放在同一容器内，切换时**交叉淡化 + 容器高度单次弹簧过渡**。
@@ -35,7 +37,9 @@ class SpringSwitcher(
     /** 容器高度弹簧。 */
     private val heightSpring = SpringValue(0f) { v ->
         val lp = container.layoutParams ?: return@SpringValue
-        val h = v.toInt().coerceAtLeast(0)
+        // 用 roundToInt 而非 toInt：截断会让高度在两个整数值之间"粘"更久，
+        // 表现为归位末段一顿一顿。
+        val h = v.roundToInt().coerceAtLeast(0)
         if (lp.height != h) {
             lp.height = h
             container.layoutParams = lp
@@ -51,6 +55,29 @@ class SpringSwitcher(
 
     /** 当前显示的面板索引。 */
     val currentIndex: Int get() = current
+
+    // ===================== 缓动函数 =====================
+    //
+    // 弹簧只负责"进度 p 从 0 走到 1"，它本身不是位移/透明度的最终曲线。
+    // 直接把 p 线性映射到属性，会让内容前半段几乎看不见（alpha 低）、
+    // 末段又突然停住（没有减速感），这就是"归位生硬"的来源。
+    // 所以属性各自套一层缓动：透明度要"早出现"，位移要"带一点回弹"。
+
+    /** 快速显现、平滑收尾：用于透明度。 */
+    private fun easeOutCubic(t: Float): Float = 1f - (1f - t).pow(3)
+
+    /** 带轻微过冲的归位：用于位移与缩放，落位时有一点弹性。 */
+    private fun easeOutBack(t: Float): Float {
+        val c1 = 1.70158f
+        val c3 = c1 + 1f
+        return 1f + c3 * (t - 1f).pow(3) + c1 * (t - 1f).pow(2)
+    }
+
+    /** 归位位移量（dp）：太小会看不出"归位"，太大又会抢戏。 */
+    private val shiftPx get() = 10f.dp
+
+    /** 归位起始缩放：与位移同步轻微放大回 1。 */
+    private val startScale = 0.965f
 
     init {
         // 所有面板保持自然高度，叠放在容器内
@@ -89,18 +116,32 @@ class SpringSwitcher(
         return panel.measuredHeight.coerceAtLeast(0)
     }
 
+    /**
+     * 把弹簧进度映射到各属性。
+     *
+     * 位置 / 缩放 / 透明度**共用同一个进度 p**，但各自套不同缓动：
+     * - 透明度 `easeOutCubic`：内容尽早可读，不会在前半段"空着"；
+     * - 位移与缩放 `easeOutBack`：落位带一点回弹，归位更有物理感。
+     * 三者同步推进，不会出现"容器已经撑开、内容还没出来"的错位。
+     */
     private fun applyFade(p: Float) {
-        val clamped = p.coerceIn(0f, 1f)
-        val dy = 6f.dp
+        val t = p.coerceIn(0f, 1f)
+        val fade = easeOutCubic(t)
+        val move = easeOutBack(t)
+        val dy = shiftPx
+
         // 旧面板：淡出 + 轻微上移
         fadingOut.forEach { v ->
-            v.alpha = 1f - clamped
-            v.translationY = -dy * clamped
+            v.alpha = 1f - fade
+            v.translationY = -dy * fade
         }
-        // 新面板：淡入 + 从下方轻微上移归位
+        // 新面板：淡入 + 从下方上移归位 + 轻微放大回 1
         fadingIn?.let { v ->
-            v.alpha = clamped
-            v.translationY = dy * (1f - clamped)
+            v.alpha = fade
+            v.translationY = dy * (1f - move)
+            val s = startScale + (1f - startScale) * move
+            v.scaleX = s
+            v.scaleY = s
         }
     }
 
@@ -124,15 +165,20 @@ class SpringSwitcher(
         val targetH = measurePanel(next)
 
         if (animate && current >= 0) {
+            // 高度弹簧与淡入弹簧用**同一档 spec**：
+            // 之前高度用 SNAPPY（快）、淡入用 GENTLE（慢），容器先撑开、内容后出现，
+            // 视觉上就是"先空一下再出内容"。统一后两者同步到位。
             heightSpring.to(targetH.toFloat(), spec)
             // 从"新面板不可见"开始推进到 1
             fadeSpring.set(0f)
-            fadeSpring.to(1f, SpringSpec.GENTLE) {
-                // 动画自然结束：隐藏旧面板并归位
+            fadeSpring.to(1f, spec) {
+                // 动画自然结束：隐藏旧面板并归位（此时旧面板 alpha 已为 0，属性重置不可见）
                 fadingOut.forEach { v ->
                     v.visibility = View.GONE
                     v.alpha = 0f
                     v.translationY = 0f
+                    v.scaleX = 1f
+                    v.scaleY = 1f
                 }
                 fadingOut = emptyList()
                 fadingIn = null
@@ -144,6 +190,8 @@ class SpringSwitcher(
                 v.visibility = if (i == index) View.VISIBLE else View.GONE
                 v.alpha = if (i == index) 1f else 0f
                 v.translationY = 0f
+                v.scaleX = 1f
+                v.scaleY = 1f
             }
             fadingOut = emptyList()
             fadingIn = null

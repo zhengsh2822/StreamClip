@@ -102,10 +102,17 @@ class SpringSheet @JvmOverloads constructor(
         panel.clipToPadding = true
         panel.applySquircle(
             radius = LcTokens.RADIUS_SHEET.dp,
-            fillColor = context.lc(R.color.lc_card),
+            // 面板必须用比卡片更亮的 lc_sheet：深色下若与画布同色，
+            // 面板容器会"隐形"、只剩文字可见 → 表现为"内容先出现、弹窗后出现"的重影。
+            fillColor = context.lc(R.color.lc_sheet),
+            // 1px 描边：保证面板上边缘在任何主题下都有明确边界，不依赖阴影
+            strokeColor = context.lc(R.color.lc_sheet_border),
+            strokeWidth = 1f.dp,
             shadowColor = 0x290F172A,
             shadowBlur = 22f.dp,
-            shadowDy = (-4f).dp
+            // 必须为正值：applySquircle 内部按 shadowDy > 0 判定是否启用阴影，
+            // 传负数（曾想"向上投影"）会让 elevation 被置 0、阴影整个失效。
+            shadowDy = 4f.dp
         )
         addView(panel)
 
@@ -182,9 +189,35 @@ class SpringSheet @JvmOverloads constructor(
         scrim.alpha = 1f - ratio
     }
 
-    /** 展开。展开途中调用会打断当前动画并继续展开。 */
+    /**
+     * 展开。展开途中调用会打断当前动画并继续展开。
+     *
+     * ## 首帧必须在屏幕外（否则会"闪现一次再弹入"）
+     * 早期实现是「先 `visibility = VISIBLE`，再 `panel.post { 测量 → spring.set(panelHeight) }`」。
+     * 但 `post` 要等**下一帧**才执行，而这一帧里：
+     * - `panel.translationY` 还是初始的 0 → 面板**以最终位置完整绘制一次**；
+     * - `scrim.alpha` 还是 View 默认的 1.0 → 遮罩**先全黑一下**。
+     * 下一帧才被 `spring.set(panelHeight)` 瞬移出屏、再由 `spring.to(0f)` 滑入。
+     * 用户看到的就是「先单独渲染出标题/卡片 → 消失 → 再从底部弹出」的时序错乱。
+     *
+     * 所以必须在 `VISIBLE` **之前**就把面板摆到屏幕外、遮罩置透明，
+     * 让首帧即处于动画起点。
+     */
     fun show() {
         dismissed = false
+        // 停掉可能仍在运行的动画，避免它覆盖下面手动设置的初始位置
+        spring.stop()
+        // 面板高度已知（重新展开）用实测值；首次展开还没测量，用屏幕高度兜底
+        // —— 宁可多推出去一点，也不能让首帧露出内容。
+        val offscreen = if (panelHeight > 0) {
+            panelHeight.toFloat()
+        } else {
+            resources.displayMetrics.heightPixels.toFloat()
+        }
+        panel.translationY = offscreen
+        // 遮罩同理：首帧必须全透明，不能先黑一下再淡入
+        scrim.alpha = 0f
+
         visibility = VISIBLE
         setSystemBarIcons(light = false)
         registerBackGuard()
@@ -198,6 +231,7 @@ class SpringSheet @JvmOverloads constructor(
                 panel.post { show() }
                 return@post
             }
+            // 此时 panelHeight 已有值，applyOffset 才能算出正确的遮罩透明度
             spring.set(panelHeight.toFloat())
             spring.to(0f, SpringSpec.SNAPPY)
         }
@@ -295,6 +329,18 @@ class SpringSheet @JvmOverloads constructor(
     private var downY = 0f
     private var downInDragZone = false
 
+    /**
+     * 拖拽期间手指的**原始累加位移**（未加阻尼）。
+     *
+     * 为什么要单独记一份：向上拖时显示值要乘阻尼（橡皮筋手感），
+     * 如果直接拿 `spring.value` 累加，阻尼会被反复叠加，拖起来一顿一顿；
+     * 用原始位移算阻尼、显示值只做映射，回拉时才是平滑的。
+     */
+    private var dragOffset = 0f
+
+    /** 向上拖拽的阻尼系数：越往上越难拉，松手弹回。 */
+    private val upwardDamping = 0.35f
+
     /** 判定落点是否在「面板顶部拖拽区」（标题 + 指示条一带）。 */
     private fun isInDragZone(y: Float): Boolean {
         val top = panel.top.toFloat()
@@ -312,10 +358,14 @@ class SpringSheet @JvmOverloads constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!dragging && downInDragZone) {
-                    if (ev.y - downY > touchSlop) {
+                    // 双向：向上拖同样接管。
+                    // 早期只判 `ev.y - downY > touchSlop`，向上拖永远起不来，
+                    // 面板只能往下拉、不能往上推。
+                    if (abs(ev.y - downY) > touchSlop) {
                         dragging = true
                         if (spring.isRunning) spring.stop()
                         lastTouchY = ev.y
+                        dragOffset = spring.value
                         velocityTracker?.recycle()
                         velocityTracker = VelocityTracker.obtain().apply { addMovement(ev) }
                         // 子 View 会收到 CANCEL，不会误触发点击
@@ -335,8 +385,9 @@ class SpringSheet @JvmOverloads constructor(
             MotionEvent.ACTION_MOVE -> {
                 if (!dragging) return true
                 velocityTracker?.addMovement(event)
-                val dy = event.y - lastTouchY
-                spring.set((spring.value + dy).coerceAtLeast(0f))
+                dragOffset += event.y - lastTouchY
+                // 向下（正值）跟手；向上（负值）乘阻尼，呈现橡皮筋手感
+                spring.set(if (dragOffset < 0f) dragOffset * upwardDamping else dragOffset)
                 lastTouchY = event.y
                 return true
             }

@@ -3,6 +3,8 @@ package com.pisces312.streamclip.ui.spring
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * 卡片展开 / 收起的可打断弹簧动画。
@@ -37,14 +39,17 @@ object SpringCollapse {
 
     private fun applyHeight(view: View, value: Float) {
         val lp = view.layoutParams ?: return
-        val h = value.toInt().coerceAtLeast(0)
+        // roundToInt 而非 toInt：截断会让高度在整数值之间"粘"更久，末段一顿一顿
+        val h = value.roundToInt().coerceAtLeast(0)
         if (lp.height != h) {
             lp.height = h
             view.layoutParams = lp
         }
-        // 高度接近 0 时同步淡出，避免残留一像素
+        // 透明度不能跟着高度线性走：线性映射下前半段内容几乎看不见（alpha 很低），
+        // 展开看起来像"空一下才出内容"。用 easeOutCubic 让内容尽早可读、末段平滑收尾。
         val full = (view.getTag(TAG_KEY) as? State)?.expandedHeight?.takeIf { it > 0 } ?: 1
-        view.alpha = (value / full).coerceIn(0f, 1f)
+        val t = (value / full).coerceIn(0f, 1f)
+        view.alpha = 1f - (1f - t).pow(3)
     }
 
     /** 测量内容自然高度（需在 View 已有宽度后调用）。 */

@@ -16,6 +16,11 @@
     <color name="lc_card">#1A1D23</color>
     <!-- 深色：卡面 #1A1D23，边框用低透明白形成高光边 -->
     <color name="lc_card_border">#1FFFFFFF</color>
+    <!-- 底部弹窗面板：必须比卡片更亮一档。
+         深色下若与画布（#0F1115）同色，面板容器会"隐形"，只剩文字可见
+         → 表现为"内容先出现、弹窗后出现"的重影。 -->
+    <color name="lc_sheet">#262A33</color>
+    <color name="lc_sheet_border">#33FFFFFF</color>
     <color name="lc_inset">#23262E</color>
     <color name="lc_inset_soft">#1E2128</color>
     <!-- 分段控制器：深色下轨道比画布亮一档、滑块再亮一档，保证"默认/选中"一眼可分 -->
@@ -53,7 +58,7 @@
     <!-- ========== 6. 毛玻璃 / 遮罩 ========== -->
     <color name="lc_glass">#D11A1D23</color>
     <color name="lc_glass_border">#1AFFFFFF</color>
-    <color name="lc_scrim">#99000000</color>
+    <color name="lc_scrim">#CC000000</color>
 
     <!-- ========== 7. 导航胶囊 ========== -->
     <color name="lc_nav_bg">#22262E</color>

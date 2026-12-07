@@ -50,6 +50,16 @@
     <string name="title_donate">Donate</string>
     <string name="title_help">Help</string>
     <string name="title_about">About</string>
+    <!-- Check for updates (GitHub Releases) -->
+    <string name="check_update">Check for Updates</string>
+    <string name="checking_update">Checking…</string>
+    <string name="update_up_to_date">You\'re up to date</string>
+    <string name="update_available_title">Update Available</string>
+    <string name="update_available_value">Update %s</string>
+    <string name="update_available_message">Current version %1$s, latest version %2$s</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
+    <string name="update_check_failed">Check failed, please try again later</string>
     <string name="title_tab_order">Tab Order</string>
     <string name="guide_title">Encoding Settings Guide</string>
     <string name="guide_h264_title">H.264 (Best Compatibility)</string>

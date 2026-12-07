@@ -23,6 +23,11 @@
     <color name="lc_card">#F7F7F7</color>
     <!-- 卡片 1px 纯白高光描边 -->
     <color name="lc_card_border">#FFFFFF</color>
+    <!-- 底部弹窗面板：必须比卡片更亮一档。
+         深色下若与画布同色，面板容器会"隐形"，只剩文字可见 → 看起来像"内容先出现、弹窗后出现"。 -->
+    <color name="lc_sheet">#FFFFFF</color>
+    <!-- 面板描边：让面板上边缘在任何主题下都有明确边界 -->
+    <color name="lc_sheet_border">#1A0F172A</color>
     <!-- 导航胶囊滑块（浅灰微光） -->
     <!-- 导航胶囊底色：纯白不透明（卡片已改浅灰 #F7F7F7，两者需区分） -->
     <color name="lc_nav_bg">#FFFFFF</color>
@@ -82,7 +87,7 @@
     <!-- 底部状态栏半透明白底 rgba(255,255,255,0.82) -->
     <color name="lc_glass">#D1FFFFFF</color>
     <color name="lc_glass_border">#0F0F172A</color>
-    <color name="lc_scrim">#400F172A</color>
+    <color name="lc_scrim">#660F172A</color>
 
     <!-- ========== 7. 波形编辑器（浅色适配） ========== -->
     <color name="waveform_grid">#E2E8F0</color>
