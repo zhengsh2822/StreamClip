@@ -20,7 +20,10 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.pisces312.streamclip"
+        // 本地定制分支的包名：与上游 com.pisces312.streamclip 不同，
+        // 因此可以和原版同时安装、各自保留数据（SharedPreferences / 输出目录互不干扰）。
+        // namespace 仍沿用上游，避免改动全部源码包路径。
+        applicationId = "com.zhengsh2822.streamclip"
         minSdk = 26
         targetSdk = 36
         versionCode = 16

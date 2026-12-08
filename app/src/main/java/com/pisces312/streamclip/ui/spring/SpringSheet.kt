@@ -52,6 +52,14 @@ class SpringSheet @JvmOverloads constructor(
     private var panelHeight = 0
     private var dismissed = true
 
+    /**
+     * 是否正处于「回收动画」中。
+     *
+     * `dismissed` 表示**已收尾**，这里表示**正在滑出**：两者之间隔着整段动画。
+     * 用来让 [applyOffset] 在面板完全滑出屏幕的瞬间立即收尾（见那里的注释）。
+     */
+    private var dismissing = false
+
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     // 拖拽热区：覆盖指示条 + 标题行（原来 64dp 只有细窄一条，很难按住）
     private val dragZoneHeight = 120f.dp.toInt()
@@ -187,6 +195,22 @@ class SpringSheet @JvmOverloads constructor(
         panel.translationY = value
         val ratio = if (panelHeight > 0) (value / panelHeight).coerceIn(0f, 1f) else 0f
         scrim.alpha = 1f - ratio
+
+        // 面板完全滑出屏幕的瞬间就收尾，不等弹簧"速度归零"。
+        //
+        // 弹簧的收敛是指数衰减：SNAPPY（ζ=0.82, ω₀=30）从 0 到 panelHeight，
+        // 前 90% 约 94ms，最后 10% 要再花 195ms，直到 |velocity| 衰减到
+        // `minVisibleChange × 0.005 = 0.005 px/s` 才算结束 —— 全程约 **634ms**。
+        // 而面板在 ratio=1 时已经整个移出屏幕，视觉上"消失"早已完成，
+        // 后面那段时间只是在等一个看不见的数字收敛，表现为**面板出屏后停顿一下才被移除**。
+        //
+        // 这里在 ratio 到达 1 时就主动收尾：此时面板不可见、遮罩 alpha=0，
+        // removeView 不会产生任何视觉跳变，动画从触发到消失全程连贯。
+        if (dismissing && ratio >= 1f) {
+            dismissing = false
+            // post 一帧再收尾：避免在 SpringAnimation 的 onUpdate 回调里直接 removeView
+            post { if (visibility == VISIBLE && !dismissed) finishDismiss() }
+        }
     }
 
     /**
@@ -205,6 +229,8 @@ class SpringSheet @JvmOverloads constructor(
      */
     fun show() {
         dismissed = false
+        // 重新展开时取消上一次可能还没走完的回收流程，避免残留的收尾逻辑把新弹窗关掉
+        dismissing = false
         // 停掉可能仍在运行的动画，避免它覆盖下面手动设置的初始位置
         spring.stop()
         // 面板高度已知（重新展开）用实测值；首次展开还没测量，用屏幕高度兜底
@@ -255,12 +281,19 @@ class SpringSheet @JvmOverloads constructor(
             finishDismiss()
             return
         }
+        dismissing = true
         spring.to(panelHeight.toFloat(), SpringSpec.SNAPPY, startVelocity) {
             finishDismiss()
         }
-        // 兜底：弹簧回调万一丢失（动画被打断/停在终点），450ms 后强制收尾
+        // 兜底：弹簧回调万一丢失（动画被打断/停在终点）时强制收尾。
+        //
+        // 必须**大于弹簧的自然时长**，否则会抢在动画结束前把面板强行移除。
+        // SNAPPY 从满屏位移收敛到静止约 634ms（见 applyOffset 的推导），
+        // 早期这里写 450ms，结果是动画走到约 90% 时被掐断、面板瞬间消失
+        // —— 用户感知为「末段停顿一下然后丢掉」。取 1200ms 留足余量；
+        // 正常情况下走不到这里，因为 ratio 到 1 时 applyOffset 已经主动收尾。
         removeCallbacks(forceFinishRunnable)
-        postDelayed(forceFinishRunnable, 450)
+        postDelayed(forceFinishRunnable, 1200)
     }
 
     /**
@@ -281,6 +314,7 @@ class SpringSheet @JvmOverloads constructor(
 
     private fun finishDismiss() {
         dismissed = true
+        dismissing = false
         removeCallbacks(forceFinishRunnable)
         // 恢复系统栏图标颜色（按当前主题）
         setSystemBarIcons(light = !com.pisces312.streamclip.util.ThemeManager.isDark(context))

@@ -107,14 +107,20 @@ class CustomCommandFragment : Fragment() {
                     position: Int,
                     id: Long
                 ) {
-                        val hint = when (CommandType.entries[position]) {
+                    val type = CommandType.entries[position]
+                    val hint = when (type) {
                         CommandType.FFMPEG -> getString(R.string.hint_ffmpeg)
                         CommandType.FFPROBE -> getString(R.string.hint_ffprobe)
                     }
-                    binding.tvCommandHint.text = hint
+                    // 参数行副标题放长提示，输入区小标题只放短标签（避免同一句话出现两次）
+                    binding.rowCommandType.hint = hint
+                    binding.tvCommandHint.text = when (type) {
+                        CommandType.FFMPEG -> getString(R.string.ffmpeg_params)
+                        CommandType.FFPROBE -> getString(R.string.ffprobe_params)
+                    }
 
                     // 填入示例命令
-                    when (CommandType.entries[position]) {
+                    when (type) {
                         CommandType.FFPROBE -> binding.etCommand.setText("-v quiet -print_format json -show_format -show_streams /sdcard/DCIM/Camera/video.mp4")
                         CommandType.FFMPEG -> binding.etCommand.setText("-y -i /storage/emulated/0/DCIM/Camera/VID_20260511_121703.mp4 -c:v libx264 -c:a copy /storage/emulated/0/DCIM/Camera/VID_20260511_121703_compressed_1778686459108.mp4")
                     }
@@ -145,7 +151,11 @@ class CustomCommandFragment : Fragment() {
 
         val logDialog = com.pisces312.streamclip.ui.FfmpegLogSheet.show(
             requireContext(),
-            "${commandType.displayName}: $command"
+            "${commandType.displayName}: $command",
+            titleRes = when (commandType) {
+                CommandType.FFMPEG -> R.string.ffmpeg_command_title
+                CommandType.FFPROBE -> R.string.ffprobe_command_title
+            }
         )
 
         val job = viewLifecycleOwner.lifecycleScope.launch {
@@ -220,7 +230,8 @@ class CustomCommandFragment : Fragment() {
                 binding.btnExecute.isEnabled = true
                 binding.progressBar.progress = 100
                 requireActivity().window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                if (commandType == CommandType.FFMPEG) logDialog.updateProgress(
+                // FFprobe 没有进度概念，但结束后也应显示 100%，否则停在 0% 像是没跑完
+                logDialog.updateProgress(
                     FFmpegService.Progress(
                         percent = 100,
                         processedTimeMs = totalTimeMs.coerceAtLeast(0),

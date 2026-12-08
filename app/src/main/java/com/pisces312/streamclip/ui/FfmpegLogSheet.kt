@@ -36,7 +36,8 @@ object FfmpegLogSheet {
     fun show(
         context: Context,
         command: String,
-        totalTimeMs: Long = -1
+        totalTimeMs: Long = -1,
+        titleRes: Int? = null
     ): FfmpegLogDialog {
         val inflater = LayoutInflater.from(context)
         val dialogView = inflater.inflate(R.layout.dialog_ffmpeg_log, null)
@@ -50,6 +51,7 @@ object FfmpegLogSheet {
         val tvOutputSize = dialogView.findViewById<TextView>(R.id.tvOutputSize)
 
         tvCommand.text = command
+        titleRes?.let { dialogView.findViewById<TextView>(R.id.tvTitle).setText(it) }
 
         // 给内容预设高度后 LcAlert 不会再套外层 ScrollView，weight 才能正常分配空间。
         // 84% 屏高 + 按钮行 ≤ SpringSheet 的 92% 上限（留出底部导航条 inset），

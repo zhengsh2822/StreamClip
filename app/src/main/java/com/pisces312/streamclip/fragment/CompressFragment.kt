@@ -773,32 +773,58 @@ class CompressFragment : Fragment() {
 
         val compressJob = viewLifecycleOwner.lifecycleScope.launch {
             val totalTimeMs = originalVideoInfo?.durationMs ?: -1L
-            val command = config.toFFmpegCommand(path, outPath, sourceW, sourceH, colorArgs.first, colorArgs.second, colorArgs.third)
-            LogCollector.d("Compress", "Command: $command")
 
             logDialog.onCancel = {
                 FFmpegService.cancelCurrentSession()
             }
 
-            val result = FFmpegService.executeCommand(
-                command,
-                outPath,
-                totalTimeMs = totalTimeMs,
-                onProgress = { progress ->
-                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Main) {
-                        if (_binding == null) return@launch
-                        binding.progressBar.progress = progress.percent
-                        binding.tvProgress.text = "${progress.percent}%"
-                        logDialog.updateProgress(progress)
+            // 用指定配置跑一遍（失败重试时复用）
+            suspend fun runCompress(cfg: com.pisces312.streamclip.model.CompressConfig): FFmpegService.Result {
+                val cmd = cfg.toFFmpegCommand(
+                    path, outPath, sourceW, sourceH,
+                    colorArgs.first, colorArgs.second, colorArgs.third
+                )
+                LogCollector.d("Compress", "Command: $cmd")
+                return FFmpegService.executeCommand(
+                    command = cmd,
+                    outputPath = outPath,
+                    totalTimeMs = totalTimeMs,
+                    onProgress = { progress ->
+                        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Main) {
+                            if (_binding == null) return@launch
+                            binding.progressBar.progress = progress.percent
+                            binding.tvProgress.text = "${progress.percent}%"
+                            logDialog.updateProgress(progress)
+                        }
+                    },
+                    onLog = { logLine ->
+                        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Main) {
+                            if (_binding == null) return@launch
+                            logDialog.addLog(logLine)
+                        }
                     }
-                },
-                onLog = { logLine ->
-                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Main) {
-                        if (_binding == null) return@launch
-                        logDialog.addLog(logLine)
-                    }
-                }
-            )
+                )
+            }
+
+            var usedConfig = config
+            var result = runCompress(usedConfig)
+
+            // 硬件编码器不可用时自动降级软编码重试一次。
+            //
+            // 上游 issue #6：部分机型的 MediaCodec 只接受 nv12 输入，默认 yuv420p 在
+            // configure() 阶段就抛 CodecException（Error 0xffffffc3），任务直接失败。
+            // 命令里已加 -pix_fmt nv12 兜底，但厂商实现差异不止这一种，
+            // 所以再兜一层：识别出是硬编能力问题就换软编重跑，而不是让用户面对"压缩失败"。
+            if (!result.success && usedConfig.isHardware &&
+                com.pisces312.streamclip.model.CompressConfig.isHardwareEncoderFailure(result.error)
+            ) {
+                LogCollector.w("Compress", "Hardware encoder unavailable, falling back to software: ${result.error}")
+                logDialog.addLog(
+                    FFmpegService.LogLine(getString(R.string.compress_fallback_sw))
+                )
+                usedConfig = usedConfig.softwareFallback
+                result = runCompress(usedConfig)
+            }
 
             withContext(Dispatchers.Main) {
                 binding.progressBar.visibility = View.GONE

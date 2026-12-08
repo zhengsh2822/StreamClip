@@ -213,7 +213,41 @@ class BatchTaskService : Service() {
                     )
                 },
                 onLog = { }
-            ).let { result ->
+            ).let { initial ->
+                var result = initial
+                // 硬件编码不可用 → 降级软编重试一次（上游 issue #6）。
+                // 部分机型 MediaCodec 只接受 nv12 输入，命令里虽已加 -pix_fmt nv12，
+                // 但厂商实现差异不止一种，识别出硬编能力问题就换软编，避免整批任务失败。
+                if (!result.success && task.config.taskType == TaskType.COMPRESS) {
+                    val cfg = task.config.compressConfig
+                    if (cfg.isHardware &&
+                        com.pisces312.streamclip.model.CompressConfig.isHardwareEncoderFailure(result.error)
+                    ) {
+                        LogCollector.w("BatchTaskService", "Hardware encoder unavailable, falling back to software: ${task.inputPath}")
+                        val fbCmd = cfg.softwareFallback.toFFmpegCommand(
+                            task.inputPath, task.outputPath,
+                            probedInfo?.displayWidth ?: 1920,
+                            probedInfo?.displayHeight ?: 1080,
+                            probedInfo?.colorSpace ?: "",
+                            probedInfo?.colorPrimaries ?: "",
+                            probedInfo?.colorTransfer ?: ""
+                        )
+                        result = FFmpegService.executeCommand(
+                            command = fbCmd,
+                            outputPath = task.outputPath,
+                            totalTimeMs = totalTimeMs,
+                            onProgress = { progress ->
+                                TaskQueueManager.updateProgress(task.id, progress.percent)
+                                notificationManager.updateProgress(
+                                    currentTask = task.copy(progress = progress.percent),
+                                    completedCount = TaskQueueManager.completedCount,
+                                    totalCount = TaskQueueManager.totalCount
+                                )
+                            },
+                            onLog = { }
+                        )
+                    }
+                }
                 if (result.success) {
                     // 上游 v2.2.2 / v2.3.0 修复：
                     // 1) 仅 COMPRESS 任务执行 tkhd 手术（音频/自定义命令的输出不是视频）

@@ -65,6 +65,19 @@ object LcParamPicker {
             }
         }
 
+        val prev = if (keepListener) spinner.onItemSelectedListener else null
+        val dispatcher = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                refresh()
+                prev?.onItemSelected(parent, view, position, id)
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {
+                prev?.onNothingSelected(parent)
+            }
+        }
+        spinner.onItemSelectedListener = dispatcher
+
         row.setOnClickListener {
             val adapter = spinner.adapter ?: return@setOnClickListener
             val count = adapter.count
@@ -76,20 +89,22 @@ object LcParamPicker {
                 options,
                 spinner.selectedItemPosition
             ) { index ->
+                val previous = spinner.selectedItemPosition
                 spinner.setSelection(index)
                 refresh()
-            }
-        }
-
-        val prev = if (keepListener) spinner.onItemSelectedListener else null
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
-                refresh()
-                prev?.onItemSelected(parent, view, position, id)
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) {
-                prev?.onNothingSelected(parent)
+                // Spinner 只是数据载体、被放在 visibility=gone 的容器里，不参与布局；
+                // 而 onItemSelected 是在 layout 阶段（selectionChanged）派发的，
+                // 所以 setSelection 永远不会回调。不手动补发的话，各页面挂在 Spinner 上的
+                // 联动逻辑全部失效（示例命令不切换、音频详细选项不展开等）。
+                if (previous != index) {
+                    val current = spinner.onItemSelectedListener
+                    if (current == null || current === dispatcher) {
+                        dispatcher.onItemSelected(spinner, null, index, spinner.selectedItemId)
+                    } else {
+                        // 业务侧在 bind 之后又替换了监听器（如音频选项展开），直接通知它
+                        current.onItemSelected(spinner, null, index, spinner.selectedItemId)
+                    }
+                }
             }
         }
 

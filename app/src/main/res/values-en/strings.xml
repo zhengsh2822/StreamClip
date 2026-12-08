@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">StreamClip</string>
-    <string name="app_name_with_version">StreamClip v%1$s</string>
+    <string name="app_name">StreamClip UI</string>
+    <string name="app_name_with_version">StreamClip UI v%1$s</string>
     <string name="menu">Menu</string>
     <string name="select_media">Select File</string>
     <string name="cancel">Cancel</string>
@@ -145,6 +145,7 @@
     <string name="please_select_video">Please select a video first</string>
     <string name="compress_complete">Compression complete: %s</string>
     <string name="compress_failed">Compression failed: %s</string>
+    <string name="compress_fallback_sw">Hardware encoding is unavailable on this device. Retrying with software encoding.</string>
     <string name="enter_ffmpeg_command">Please enter FFmpeg command</string>
     <string name="command_complete">Command executed</string>
     <string name="command_failed">Execution failed: %s</string>
@@ -487,11 +488,13 @@
     <string name="command_type">Command Type</string>
     <string name="execute_command">Execute Command</string>
     <string name="ffmpeg_command_title">FFmpeg Command</string>
+    <string name="ffprobe_command_title">FFprobe Command</string>
     <string name="task_monitor">Task Monitor</string>
     <string name="realtime_logs">Live Logs</string>
     <string name="progress_time_placeholder">Elapsed: 00:00 | Remaining: --:--</string>
     <string name="progress_output_placeholder">Output: 0 MB</string>
     <string name="ffmpeg_params">FFmpeg Arguments</string>
+    <string name="ffprobe_params">FFprobe Arguments</string>
     <string name="trim_start_placeholder">Start: 00:00</string>
     <string name="trim_end_placeholder">End: 00:00</string>
     <string name="scale_option_approx">%1$s (~%2$d%%)</string>

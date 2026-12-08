@@ -94,6 +94,8 @@ class SpringSwitcher(
             val h = measurePanel(panels.getOrNull(initialIndex))
             heightSpring.set(h.toFloat())
             current = initialIndex
+            // 初始态也让容器包裹内容：否则固定高度会把面板内动态展开的区块裁掉
+            wrapContentHeight()
         }
     }
 
@@ -114,6 +116,14 @@ class SpringSwitcher(
         val hSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         panel.measure(wSpec, hSpec)
         return panel.measuredHeight.coerceAtLeast(0)
+    }
+
+    /** 容器恢复包裹内容高度：面板内容动态增减时不会被固定高度裁掉。 */
+    private fun wrapContentHeight() {
+        val lp = container.layoutParams ?: return
+        if (lp.height == ViewGroup.LayoutParams.WRAP_CONTENT) return
+        lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+        container.layoutParams = lp
     }
 
     /**
@@ -168,7 +178,11 @@ class SpringSwitcher(
             // 高度弹簧与淡入弹簧用**同一档 spec**：
             // 之前高度用 SNAPPY（快）、淡入用 GENTLE（慢），容器先撑开、内容后出现，
             // 视觉上就是"先空一下再出内容"。统一后两者同步到位。
-            heightSpring.to(targetH.toFloat(), spec)
+            // 容器当前是 wrap_content，先把弹簧值对齐到实际高度，避免第一帧跳变
+            heightSpring.set(container.height.toFloat())
+            // 高度动画结束后恢复 wrap_content：面板内容会动态增减（如音频详细选项展开/收起），
+            // 容器若一直固定高度就会把新增内容裁掉（clipChildren），表现为"动画在跑但界面没变化"
+            heightSpring.to(targetH.toFloat(), spec) { wrapContentHeight() }
             // 从"新面板不可见"开始推进到 1
             fadeSpring.set(0f)
             fadeSpring.to(1f, spec) {
@@ -185,6 +199,8 @@ class SpringSwitcher(
             }
         } else {
             heightSpring.set(targetH.toFloat())
+            // 无动画切换：直接让容器包裹内容，避免固定高度裁掉面板
+            wrapContentHeight()
             fadeSpring.set(1f)
             panels.forEachIndexed { i, v ->
                 v.visibility = if (i == index) View.VISIBLE else View.GONE

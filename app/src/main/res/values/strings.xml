@@ -62,8 +62,8 @@
     <string name="subtitle_custom">自定义 FFmpeg 参数 · 高级用户</string>
     <string name="subtitle_metadata">查看与编辑容器元数据</string>
 
-    <string name="app_name">轻剪辑</string>
-    <string name="app_name_with_version">轻剪辑 v%1$s</string>
+    <string name="app_name">轻剪辑 UI</string>
+    <string name="app_name_with_version">轻剪辑 UI v%1$s</string>
     <string name="app_version">v2.1.1</string>
     <string name="menu">菜单</string>
     <string name="title_trim">无损截取</string>
@@ -208,6 +208,7 @@
     <string name="please_select_video">请先选择视频</string>
     <string name="compress_complete">压缩完成: %s</string>
     <string name="compress_failed">压缩失败: %s</string>
+    <string name="compress_fallback_sw">该设备的硬件编码不可用，已自动切换为软件编码重试</string>
     <string name="enter_ffmpeg_command">请输入 FFmpeg 命令</string>
     <string name="command_complete">命令执行完成</string>
     <string name="command_failed">执行失败: %s</string>
@@ -485,11 +486,13 @@
     <string name="command_type">命令类型</string>
     <string name="execute_command">执行命令</string>
     <string name="ffmpeg_command_title">FFmpeg 命令</string>
+    <string name="ffprobe_command_title">FFprobe 命令</string>
     <string name="task_monitor">任务监控</string>
     <string name="realtime_logs">实时日志</string>
     <string name="progress_time_placeholder">已用: 00:00 | 预估: --:--</string>
     <string name="progress_output_placeholder">输出: 0 MB</string>
     <string name="ffmpeg_params">FFmpeg 参数</string>
+    <string name="ffprobe_params">FFprobe 参数</string>
     <string name="trim_start_placeholder">开始: 00:00</string>
     <string name="trim_end_placeholder">结束: 00:00</string>
     <string name="scale_option_approx">%1$s (约 %2$d%%)</string>

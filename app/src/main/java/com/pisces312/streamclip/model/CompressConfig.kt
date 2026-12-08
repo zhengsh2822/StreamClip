@@ -73,6 +73,15 @@ data class CompressConfig(
         // Video encoder
         cmd.append("-c:v $encoder ")
 
+        // 硬件编码器输入像素格式。
+        //
+        // 部分机型的 MediaCodec 只接受 nv12，默认的 yuv420p 会在 configure()
+        // 阶段直接抛 CodecException（Error 0xffffffc3），ffmpeg 日志明确建议改用 nv12，
+        // 见上游 issue #6。HDR 分支不加：10bit 需要 p010 类格式，nv12 会丢位深。
+        if (isHardware && !isHdr) {
+            cmd.append("-pix_fmt nv12 ")
+        }
+
         // Rate control
         if (isHardware) {
             cmd.append("-b:v ${bitrate}k ")
@@ -129,7 +138,36 @@ data class CompressConfig(
         return cmd.toString()
     }
     
+    /**
+     * 对应的软件编码配置（硬件编码不可用时降级重试用）。
+     *
+     * 编码器按 H.264 / H.265 对应降级，码率控制从 `-b:v` 切到 CRF + preset。
+     */
+    val softwareFallback: CompressConfig
+        get() = copy(
+            encoder = if (encoder.startsWith("hevc", ignoreCase = true)) "libx265" else "libx264",
+            isHardware = false
+        )
+
     companion object {
+        /**
+         * 是否为「硬件编码器不可用」类错误。
+         *
+         * 典型来源（上游 issue #6）：
+         * - `android.media.MediaCodec$CodecException: Error 0xffffffc3`
+         * - `MediaCodec configure failed, Generic error in an external library`
+         * - `Could not open encoder before EOF`
+         *
+         * 这类错误是设备能力问题，换软编码即可完成，不该直接判失败。
+         */
+        fun isHardwareEncoderFailure(error: String?): Boolean {
+            if (error.isNullOrBlank()) return false
+            return error.contains("mediacodec", ignoreCase = true) ||
+                error.contains("CodecException", ignoreCase = true) ||
+                error.contains("Could not open encoder", ignoreCase = true) ||
+                error.contains("Generic error in an external library", ignoreCase = true)
+        }
+
         // 所有选项标签一律存**字符串资源 id**，由使用处 getString() 取文案，
         // 保证切换语言时下拉选项跟随翻译（历史坑：这里曾直接写死中文）。
 
