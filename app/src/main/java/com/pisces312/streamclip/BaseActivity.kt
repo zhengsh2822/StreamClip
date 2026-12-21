@@ -43,13 +43,10 @@ abstract class BaseActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 在 super 之前应用保存的主题，保证首帧就是正确配色
-        ThemeManager.apply(this)
+        // 初始化运行时主题状态（不触发 Activity 重建；冷启动模式已由 StreamClipApp 应用）
+        ThemeManager.ensureInitialized(this)
         super.onCreate(savedInstanceState)
         applyImmersiveSystemBars()
-        // 主题切换的圆形揭示已改为 Compose 根层实现（LcThemeReveal）：
-        // View 级 createCircularReveal 作用在 decorView 上与 Compose 渲染层叠加会花屏，
-        // 并且 decor 先隐后显会拖慢系统栏图标切换。
     }
 
     private fun applyImmersiveSystemBars() {
@@ -71,8 +68,11 @@ abstract class BaseActivity : AppCompatActivity() {
         }
 
         val content: View = findViewById(android.R.id.content)
-        // 让窗口背景铺满系统栏区域：小白条透明浮在晨雾底上，不再出现白色/灰色割裂条
-        content.setBackgroundColor(ContextCompat.getColor(this, R.color.lc_canvas))
+        // 让窗口背景铺满系统栏区域：小白条透明浮在画布底上，不再出现色差割裂条。
+        // 颜色取当前运行时主题的 lc_canvas（应用内主题切换不重建 Activity，不能用旧资源色）
+        val canvasColor = ThemeManager.canvasColor(this, ThemeManager.isDark(this))
+        content.setBackgroundColor(canvasColor)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(canvasColor))
 
         // 关键：必须基于「初始 padding」叠加，不能用「当前 padding + insets」。
         // OnApplyWindowInsetsListener 会在每次 insets 变化时回调（切 tab、键盘弹起、转屏），
@@ -97,11 +97,9 @@ abstract class BaseActivity : AppCompatActivity() {
             insets
         }
 
-        // 系统栏图标颜色跟随深浅色：浅色主题用深色图标，深色主题用浅色图标。
-        // 主题切换圆形揭示期间先沿用旧主题明暗（圆外是旧底色，避免图标与底色撞色），
-        // 揭示结束后由 LcThemeReveal 切回新主题明暗。
-        val oldDark = ThemeManager.pendingRevealOldDark()
-        val dark = oldDark ?: ThemeManager.isDark(this)
+        // 系统栏图标颜色跟随运行时主题深浅：浅色主题深色图标，深色主题浅色图标。
+        // 应用内主题揭示期间由 ThemeManager 维持圆外旧主题明暗，结算时切到最终主题。
+        val dark = ThemeManager.isDark(this)
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.isAppearanceLightStatusBars = !dark
         controller.isAppearanceLightNavigationBars = !dark

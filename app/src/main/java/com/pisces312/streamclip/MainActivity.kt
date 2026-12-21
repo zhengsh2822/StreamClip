@@ -3,11 +3,15 @@ package com.pisces312.streamclip
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
+import android.view.PixelCopy
 import androidx.activity.compose.setContent
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -31,8 +35,8 @@ class MainActivity : BaseActivity() {
 
     private val uiState = LcUiState()
 
-    /** 主题切换防重入：重建前连点会叠加多次 setDefaultNightMode。 */
-    private var themeSwitching = false
+    /** 快照捕获进行中标记（仅 1~2 帧；动画进行中的再次点击直接走反向打断，不重新抓图）。 */
+    private var captureInFlight = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,18 +54,49 @@ class MainActivity : BaseActivity() {
         checkCrashLog()
     }
 
-    /** 主题切换（圆形揭示起点为屏幕坐标）。 */
+    /**
+     * 主题切换入口（应用内状态切换，不重建 Activity）：
+     * - 揭示动画未进行：先抓当前窗口快照作为圆外旧主题底，再启动圆形展开；
+     * - 揭示动画进行中：直接把目标翻转，动画从当前进度反向/继续，实现可打断。
+     */
     fun requestThemeToggle(x: Float, y: Float) {
-        if (themeSwitching) return
-        themeSwitching = true
-        ThemeManager.rememberRevealOrigin(x, y)
-        ThemeManager.toggle(this)
+        if (ThemeManager.revealState != null) {
+            ThemeManager.onThemeToggleRequested(this, x, y, null)
+            return
+        }
+        if (captureInFlight) return
+        captureInFlight = true
+        captureWindowSnapshot { bitmap ->
+            captureInFlight = false
+            if (!isFinishing && !isDestroyed) {
+                ThemeManager.onThemeToggleRequested(this, x, y, bitmap)
+            }
+        }
     }
 
-    override fun onResume() {
-        super.onResume()
-        // 重建完成后恢复可点击：万一重建被跳过，标记不能永久卡住
-        themeSwitching = false
+    /** 用 PixelCopy 抓取当前窗口画面（包含 Compose 渲染效果 / 液态玻璃）。 */
+    private fun captureWindowSnapshot(callback: (Bitmap?) -> Unit) {
+        val decor = window.decorView
+        val width = decor.width
+        val height = decor.height
+        if (width <= 0 || height <= 0) {
+            callback(null)
+            return
+        }
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        try {
+            PixelCopy.request(
+                window,
+                bitmap,
+                { result ->
+                    if (result == PixelCopy.SUCCESS) callback(bitmap) else callback(null)
+                },
+                Handler(Looper.getMainLooper()),
+            )
+        } catch (e: Exception) {
+            LogCollector.w("ThemeReveal", "PixelCopy snapshot failed: ${e.message}")
+            callback(null)
+        }
     }
 
     private fun checkCrashLog() {

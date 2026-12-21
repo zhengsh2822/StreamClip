@@ -1,51 +1,35 @@
 package com.pisces312.streamclip.util
 
+import android.app.Activity
 import android.content.Context
-import android.graphics.PointF
-import android.view.View
+import android.content.ContextWrapper
+import android.content.res.Configuration
+import android.graphics.Bitmap
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import com.pisces312.streamclip.R
 
 /**
- * 深浅色主题管理（参考青龙项目的主题切换架构）。
+ * 深浅色主题管理（应用内状态驱动，主题切换不再重建 Activity）。
  *
  * ## 设计
- * - 三态：跟随系统 / 浅色 / 深色（[MODE]）
- * - 持久化到 SharedPreferences，重启后保留
- * - 通过 [AppCompatDelegate.setDefaultNightMode] 切换，
- *   系统会自动重建 Activity 并加载 `values-night/` 下的同名资源
- * - 所有颜色都通过 `@color/lc_*` 引用，因此无需逐处改代码即可整体换肤
- *
- * ## 用法
- * ```kotlin
- * // 启动时应用
- * ThemeManager.apply(context)
- * // 右上角按钮切换
- * ThemeManager.toggle(context)
- * ```
+ * - 三态持久化：跟随系统 / 浅色 / 深色（[MODE]）
+ * - 运行时唯一主题状态是 Compose `MutableState<Boolean>`（[darkState]），
+ *   `LcTheme` 的调色板随该状态实时切换，因此切换主题可以播放**可打断**的圆形揭示动画；
+ * - 冷启动时由 [applyColdStart]（Application）按保存模式设置一次系统资源夜间模式，
+ *   保证启动窗口资源配色正确；之后运行期切换不再改系统模式、不重建 Activity；
+ * - 颜色仍以 `colors.xml` + `values-night/colors.xml` 的 `lc_*` Token 为唯一来源，
+ *   `LcTheme` 通过亮/暗两份 Configuration 的 `createConfigurationContext` 分别解析。
  */
 object ThemeManager {
 
     private const val PREFS_NAME = "theme_prefs"
     private const val KEY_MODE = "theme_mode"
-
-    /**
-     * 待播放的圆形揭示起点（屏幕坐标）。
-     *
-     * 主题切换会重建 Activity，按钮本身在重建后就没了，
-     * 所以点击时先把按钮中心记下来，由新 Activity 消费并播放揭示动画。
-     */
-    private var pendingRevealOrigin: PointF? = null
-
-    /** 切换前主题的画布底色（圆外背景，避免重建后出现纯黑底）。 */
-    private var pendingRevealBackground: Int? = null
-
-    /** 切换前的深浅状态（true = 旧主题深色）：揭示动画期间系统栏图标沿用旧主题明暗。 */
-    private var pendingRevealFromDark: Boolean? = null
-
-    /** 主题揭示规格：起点屏幕坐标 + 旧主题画布底色。 */
-    data class RevealSpec(val x: Float, val y: Float, val background: Int)
 
     /** 跟随系统。 */
     const val MODE_SYSTEM = 0
@@ -56,6 +40,38 @@ object ThemeManager {
     /** 固定深色。 */
     const val MODE_DARK = 2
 
+    /** 当前实际显示的深浅状态（Compose 可观察，LcTheme 依赖它换色）。 */
+    private val _darkState = mutableStateOf(false)
+    val darkState: State<Boolean> get() = _darkState
+
+    private var initialized = false
+
+    /**
+     * 一次可打断的主题圆形揭示状态。
+     *
+     * 屏幕由两层叠加：圆外是 [snapshot]（旧主题截图，失败时用旧主题画布色），
+     * 圆内是实时渲染的 [liveDark] 主题界面；用户再次点击时只在
+     * [snapshotDark] 与 [liveDark] 两个目标间翻转，圆半径从当前进度反向/正向继续，
+     * 到边界后由 [settleReveal] 结算并清理。
+     */
+    data class RevealState(
+        val id: Int,
+        val snapshot: Bitmap?,
+        val originX: Float,
+        val originY: Float,
+        val snapshotDark: Boolean,
+        val liveDark: Boolean,
+    )
+
+    var revealState by mutableStateOf<RevealState?>(null)
+        private set
+
+    /** 揭示目标：true = 展开到实时新主题（半径→1）；false = 收缩回旧主题快照（半径→0）。 */
+    var revealTargetLive by mutableStateOf(true)
+        private set
+
+    private var revealSequence = 0
+
     /** 读取已保存的模式（默认跟随系统）。 */
     fun getMode(context: Context): Int =
         context.applicationContext
@@ -63,74 +79,46 @@ object ThemeManager {
             .getInt(KEY_MODE, MODE_SYSTEM)
 
     /**
-     * 当前是否处于深色。
-     *
-     * **必须先用 [AppCompatDelegate.getDefaultNightMode] 判断**：
-     * 应用层手动切换的夜间模式不会写回 `resources.configuration`
-     * （applicationContext 的 configuration 只反映**系统**设置），
-     * 早期版本只看 configuration，导致切到浅色后仍被判定为深色，
-     * 再点一次又设回深色 —— 表现为"主题切换按钮无效"。
+     * 冷启动时调用一次（Application.onCreate）：把保存的主题应用到系统资源夜间模式，
+     * 让启动窗口 / 未组合前的资源底色与保存主题一致。
+     * 运行期切换主题不再调用 [AppCompatDelegate.setDefaultNightMode]，避免 Activity 重建。
      */
-    /**
-     * 当前是否处于深色。
-     *
-     * **以传入 Context 的实际配置为准**，不看 `AppCompatDelegate.getDefaultNightMode()`：
-     * 后者是进程级静态状态，在「进程被复用 / 重建时序错位」时可能与真实渲染的主题不一致，
-     * 表现为"点一次没反应、要再点一次"（历史踩坑）。
-     * 传 Activity 的 Context 即可拿到它真正加载的配置。
-     */
-    fun isDark(context: Context): Boolean {
-        val night = context.resources.configuration.uiMode and
-            android.content.res.Configuration.UI_MODE_NIGHT_MASK
-        return night == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    fun applyColdStart(context: Context) {
+        val mode = getMode(context)
+        AppCompatDelegate.setDefaultNightMode(toDelegateMode(mode))
+        _darkState.value = resolveDark(context, mode)
+        initialized = true
     }
 
-    /** 启动时应用保存的模式。 */
-    fun apply(context: Context) {
-        AppCompatDelegate.setDefaultNightMode(toDelegateMode(getMode(context)))
-    }
-
-    /**
-     * 在浅色 / 深色之间切换（右上角按钮用）。
-     *
-     * 切换后由系统重建 Activity 并加载对应 `values-night` 资源；
-     * 重建后的圆形揭示由 [BaseActivity] 消费 [consumeTransition] 完成。
-     */
-    fun toggle(context: Context) {
-        val fromDark = isDark(context)
-        val next = if (fromDark) MODE_LIGHT else MODE_DARK
-        // 记录旧主题的画布底色与深浅状态：重建后 Compose 圆形揭示用旧底色填充圆外区域，
-        // 动画期间系统栏图标沿用旧主题明暗（满屏圆形揭示，不做状态栏/导航栏实色条）
-        pendingRevealBackground = ContextCompat.getColor(context, R.color.lc_canvas)
-        pendingRevealFromDark = fromDark
-        // 用 commit 而不是 apply：切换后立刻重建，异步落盘没完成就被杀进程会退回跟随系统
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(KEY_MODE, next)
-            .commit()
-
-        val target = toDelegateMode(next)
-        if (AppCompatDelegate.getDefaultNightMode() == target &&
-            context is android.app.Activity && !context.isFinishing
-        ) {
-            // delegate 已是目标值但界面没跟着变（重建被跳过）→ 手动重建，
-            // 否则会出现"点一次没反应、必须再点一次"。
-            context.recreate()
-        } else {
-            AppCompatDelegate.setDefaultNightMode(target)
+    /** 每个 Activity onCreate 调用：初始化运行时状态，并在跟随系统模式下同步系统变化。 */
+    fun ensureInitialized(context: Context) {
+        if (!initialized) {
+            _darkState.value = resolveDark(context, getMode(context))
+            initialized = true
+            return
+        }
+        // 跟随系统模式下系统深浅切换会重建 Activity，此时按新配置同步
+        if (getMode(context) == MODE_SYSTEM && revealState == null) {
+            val sysDark = systemIsDark(context)
+            if (sysDark != _darkState.value) {
+                _darkState.value = sysDark
+            }
         }
     }
 
-    /** 设为跟随系统。 */
-    fun followSystem(context: Context) {
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(KEY_MODE, MODE_SYSTEM)
-            .apply()
-        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+    /** 当前是否深色（优先返回运行时状态，未初始化时按保存模式/系统配置解析）。 */
+    fun isDark(context: Context): Boolean =
+        if (initialized) _darkState.value else resolveDark(context, getMode(context))
+
+    private fun resolveDark(context: Context, mode: Int): Boolean = when (mode) {
+        MODE_DARK -> true
+        MODE_LIGHT -> false
+        else -> systemIsDark(context)
     }
+
+    private fun systemIsDark(context: Context): Boolean =
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
 
     private fun toDelegateMode(mode: Int): Int = when (mode) {
         MODE_LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
@@ -138,47 +126,104 @@ object ThemeManager {
         else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
     }
 
-    // ===================== 主题切换圆形揭示 =====================
-
-    /** 记录揭示起点（按钮中心，屏幕坐标）。必须在 [toggle] 之前调用。 */
-    fun rememberRevealOrigin(view: View) {
-        val location = IntArray(2)
-        view.getLocationOnScreen(location)
-        pendingRevealOrigin = PointF(
-            location[0] + view.width / 2f,
-            location[1] + view.height / 2f
-        )
-    }
-
-    /** 记录揭示起点（屏幕坐标，Compose 侧用）。必须在 [toggle] 之前调用。 */
-    fun rememberRevealOrigin(x: Float, y: Float) {
-        pendingRevealOrigin = PointF(x, y)
+    private fun persistMode(context: Context, dark: Boolean) {
+        val mode = if (dark) MODE_DARK else MODE_LIGHT
+        // commit 而非 apply：切换后立即杀进程也不会丢失
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_MODE, mode)
+            .commit()
     }
 
     /**
-     * 取出并清空主题揭示规格；没有则返回 null（普通启动不播放动画）。
+     * 点击主题按钮的统一入口（由 MainActivity 捕获当前界面快照后调用）。
      *
-     * 注意：Compose 层（LcThemeReveal）消费该规格完成圆形展开，
-     * 不再使用 ViewAnimationUtils.createCircularReveal（与 Compose 渲染层叠加会花屏）。
+     * - 当前没有揭示动画：记录旧主题快照与点击位置，切换运行时主题并开始展开；
+     * - 揭示动画进行中：在「旧主题快照」与「实时新主题」之间翻转目标，
+     *   半径从当前进度继续动画（可反向收缩 / 再展开），实现可打断。
      */
-    fun consumeRevealSpec(): RevealSpec? {
-        val origin = pendingRevealOrigin
-        val background = pendingRevealBackground
-        pendingRevealOrigin = null
-        pendingRevealBackground = null
-        pendingRevealFromDark = null
-        if (origin == null) return null
-        return RevealSpec(
-            x = origin.x,
-            y = origin.y,
-            background = background ?: 0xFF0F1115.toInt(),
+    fun onThemeToggleRequested(context: Context, originX: Float, originY: Float, snapshot: Bitmap?) {
+        val existing = revealState
+        if (existing != null) {
+            // 打断：翻转目标，持续动画
+            val newTargetLive = !revealTargetLive
+            revealTargetLive = newTargetLive
+            persistMode(context, if (newTargetLive) existing.liveDark else existing.snapshotDark)
+            return
+        }
+        val oldDark = isDark(context)
+        val newDark = !oldDark
+        revealSequence += 1
+        revealState = RevealState(
+            id = revealSequence,
+            snapshot = snapshot,
+            originX = originX,
+            originY = originY,
+            snapshotDark = oldDark,
+            liveDark = newDark,
         )
+        revealTargetLive = true
+        persistMode(context, newDark)
+        // 动画期间圆外为旧主题，系统栏图标先沿用旧主题明暗；稳定后再切到最终主题
+        applySystemBarIcons(context, oldDark)
+        _darkState.value = newDark
     }
 
-    /**
-     * 主题揭示期间系统栏图标应使用的旧主题深浅状态（不消费）。
-     * 无揭示动画时返回 null（按新主题正常设置图标）。
-     */
-    fun pendingRevealOldDark(): Boolean? =
-        if (pendingRevealOrigin != null) pendingRevealFromDark else null
+    /** 无动画即时切换（保留给可能的程序化入口）。 */
+    fun toggle(context: Context) {
+        val newDark = !isDark(context)
+        persistMode(context, newDark)
+        revealState = null
+        _darkState.value = newDark
+        applySystemBarIcons(context, newDark)
+    }
+
+    /** 揭示动画到达边界后结算：落到最终主题并清理快照层。 */
+    fun settleReveal(context: Context, targetLive: Boolean) {
+        val existing = revealState ?: return
+        val finalDark = if (targetLive) existing.liveDark else existing.snapshotDark
+        _darkState.value = finalDark
+        revealState = null
+        applySystemBarIcons(context, finalDark)
+    }
+
+    /** 设为跟随系统（当前设置页未直接使用，保留指挥统一状态）。 */
+    fun followSystem(context: Context) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_MODE, MODE_SYSTEM)
+            .apply()
+        revealState = null
+        val dark = systemIsDark(context)
+        _darkState.value = dark
+        applySystemBarIcons(context, dark)
+    }
+
+    /** 按指定深浅取画布底色（不依赖当前 Activity 资源配置，供揭示兜底底色使用）。 */
+    fun canvasColor(context: Context, dark: Boolean): Int {
+        val config = Configuration(context.resources.configuration)
+        config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            (if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
+        val ctx = context.createConfigurationContext(config)
+        return ContextCompat.getColor(ctx, R.color.lc_canvas)
+    }
+
+    /** 更新宿主 Activity 的系统栏图标明暗。 */
+    fun applySystemBarIcons(context: Context, dark: Boolean) {
+        var c: Context? = context
+        var activity: Activity? = null
+        while (c is ContextWrapper) {
+            if (c is Activity) {
+                activity = c
+                break
+            }
+            c = c.baseContext
+        }
+        val act = activity ?: return
+        val controller = WindowCompat.getInsetsController(act.window, act.window.decorView)
+        controller.isAppearanceLightStatusBars = !dark
+        controller.isAppearanceLightNavigationBars = !dark
+    }
 }

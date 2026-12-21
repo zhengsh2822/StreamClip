@@ -29,8 +29,6 @@ class BatchTaskService : Service() {
         const val ACTION_START = "com.pisces312.streamclip.action.START_BATCH"
         const val ACTION_STOP = "com.pisces312.streamclip.action.STOP_BATCH"
         const val ACTION_CANCEL_TASK = "com.pisces312.streamclip.action.CANCEL_TASK"
-        const val ACTION_PAUSE = "com.pisces312.streamclip.action.PAUSE"
-        const val ACTION_RESUME = "com.pisces312.streamclip.action.RESUME"
         const val EXTRA_TASKS = "tasks"
 
         const val NOTIFICATION_ID = 1001
@@ -87,8 +85,6 @@ class BatchTaskService : Service() {
             ACTION_START -> handleStart(intent)
             ACTION_STOP -> handleStop()
             ACTION_CANCEL_TASK -> handleCancelTask(intent)
-            ACTION_PAUSE -> handlePause()
-            ACTION_RESUME -> handleResume()
         }
         return START_NOT_STICKY
     }
@@ -341,20 +337,6 @@ class BatchTaskService : Service() {
         // Cancel the running coroutine if it exists
         runningTaskJobs[taskId]?.cancel()
         runningTaskJobs.remove(taskId)
-    }
-
-    // 上游 v2.2.2 移除了暂停/恢复（语义实际是终止），这里保留空实现以兼容旧调用
-    private fun handlePause() {
-        // no-op
-    }
-
-    private fun handleResume() {
-        if (!isQueueProcessing) {
-            if (!serviceScope.isActive) {
-                serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-            }
-            serviceScope.launch { processQueue() }
-        }
     }
 
     override fun onDestroy() {

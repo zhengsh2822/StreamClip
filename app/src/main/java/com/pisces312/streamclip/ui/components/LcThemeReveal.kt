@@ -1,8 +1,9 @@
 package com.pisces312.streamclip.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,97 +19,142 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.pisces312.streamclip.util.ThemeManager
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 
 /**
- * 主题切换圆形揭示（Compose 根层实现，替代 ViewAnimationUtils.createCircularReveal）。
+ * 主题揭示动画规格：丝滑缓出方案（550ms）。
  *
- * ## 为什么不用 View 级圆形揭示
- * `createCircularReveal` 作用在 `decorView` 上，与 Compose 的硬件渲染层叠加时，
- * 揭示区域会出现黑色/噪点矩形花屏（真机录屏复现）；且原先先设 `decor INVISIBLE`
- * 再等 preDraw，会拖慢系统栏图标切换，出现短暂浅底白图标。
+ * - 曲线 `cubic-bezier(0.22, 0.61, 0.36, 1)`（ease-out-cubic）：
+ *   相比 expo 缓出不会在最初几十毫秒把圆撑得很大，而是从按钮位置自然放大；
+ * - 中途反向打断时按剩余距离等比缩短时长（最短 110ms），保持同样收尾质感。
+ */
+private const val REVEAL_DURATION_MS = 550
+private const val REVEAL_MIN_DURATION_MS = 110
+private val RevealEasing = CubicBezierEasing(0.22f, 0.61f, 0.36f, 1f)
+
+/**
+ * 主题切换圆形揭示（Compose 应用内状态驱动，可打断）。
  *
- * ## 现在做法
- * - 重建后由 [ThemeManager.consumeRevealSpec] 拿到起点（屏幕坐标）与旧主题画布底色；
- * - 外层先铺旧主题画布色（铺满整屏，含状态栏与小白条/手势条后方），
- *   新界面用圆形路径裁剪，半径 420ms FastOutSlowIn 展开——圆形动画是**整屏沉浸式**的，
- *   不在状态栏/导航栏单独铺实色条；
- * - 动画期间系统栏图标沿用旧主题明暗（见 BaseActivity），揭完再切新主题明暗；
- * - 进度在绘制阶段读取（`drawWithContent`），只触发重绘不重组，避免每帧重组整棵界面树。
+ * ## 层次
+ * - 圆外：切换前捕获的旧界面快照（PixelCopy；失败时用旧主题画布色），代表旧主题；
+ * - 圆内：实时渲染的当前主题界面（跟着 [ThemeManager.darkState] 即时换色）；
+ * - 圆半径由同一个 [Animatable] 驱动：展开途中再点主题按钮，[ThemeManager.revealTargetLive]
+ *   翻转，动画从当前进度反向收缩 / 再次展开，到达边界后由 [ThemeManager.settleReveal] 结算。
+ *
+ * ## 结构稳定
+ * 内容始终渲染在固定位置的 Box 中（揭示前/中/后不更换父节点），避免切换主题时
+ * 销毁重建 LcAppRoot 的 remember 状态；无揭示时绘制层直接透传、不拦截绘制。
+ *
+ * ## 沉浸式
+ * 圆外快照与圆内界面都铺满整屏（含状态栏与小白条/手势条后方），
+ * 圆形揭示整屏延伸，不在系统栏位置铺实色条；系统栏图标在动画期间沿用圆外旧主题明暗，
+ * 结算时切到最终主题明暗（见 ThemeManager）。
  */
 @Composable
 fun LcThemeReveal(content: @Composable () -> Unit) {
-    val spec = remember { ThemeManager.consumeRevealSpec() }
-    if (spec == null) {
-        content()
-        return
-    }
-    val view = LocalView.current
     val context = LocalContext.current
-    val progress = remember { Animatable(0f) }
-    var origin by remember { mutableStateOf<Offset?>(null) }
-    var maxRadius by remember { mutableStateOf(0f) }
-    val background = remember { Color(spec.background) }
+    val view = LocalView.current
+    val reveal = ThemeManager.revealState
+    val targetLive = ThemeManager.revealTargetLive
+    // 关键：每次新的揭示（reveal.id）都新建从 0 起步的 Animatable。
+    // 不能复用上一次结束时的 1f，否则新揭示的第一帧会以满半径绘制（圆直接很大）。
+    val progress = remember(reveal?.id) { Animatable(if (reveal == null) 1f else 0f) }
+    val density = LocalDensity.current
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(background)
-            .onGloballyPositioned { coords: LayoutCoordinates ->
-                val loc = IntArray(2)
-                view.getLocationOnScreen(loc)
-                val localOrigin = Offset(spec.x - loc[0], spec.y - loc[1])
-                origin = localOrigin
-                val w = coords.size.width.toFloat()
-                val h = coords.size.height.toFloat()
-                maxRadius = hypot(
-                    max(localOrigin.x, w - localOrigin.x),
-                    max(localOrigin.y, h - localOrigin.y),
+    // 揭示起点转为本组件局部坐标（起点由 MainActivity 以屏幕坐标传入）
+    val localOrigin: Offset? = if (reveal != null) {
+        val loc = IntArray(2)
+        view.getLocationOnScreen(loc)
+        Offset(reveal.originX - loc[0], reveal.originY - loc[1])
+    } else {
+        null
+    }
+    val maxRadius: Float = if (localOrigin != null && boxSize.width > 0 && boxSize.height > 0) {
+        // 半径越过最远角点多留一小段余量：避免圆形边界正好压在角落时抗锯齿让底层旧主题
+        // 透出，结算瞬间角落闪一下（浅色切深色时左下角最明显）
+        val marginPx = with(density) { 2.dp.toPx() }
+        hypot(
+            max(localOrigin.x, boxSize.width - localOrigin.x),
+            max(localOrigin.y, boxSize.height - localOrigin.y),
+        ) + marginPx
+    } else {
+        0f
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 圆外：旧主题快照（铺满整屏，含系统栏后方），仅在揭示期间存在
+        if (reveal != null) {
+            val snapshotImage = remember(reveal.snapshot) { reveal.snapshot?.asImageBitmap() }
+            if (snapshotImage != null) {
+                Image(
+                    bitmap = snapshotImage,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize(),
                 )
+            } else {
+                val fallbackColor = Color(ThemeManager.canvasColor(context, reveal.snapshotDark))
+                Box(modifier = Modifier.fillMaxSize().background(fallbackColor))
             }
-            .drawWithContent {
-                val p = progress.value
-                if (p >= 1f) {
-                    drawContent()
-                } else {
-                    // 整屏统一裁剪：状态栏与小白条区域同样参与圆形揭示（沉浸式，不铺实色条）
-                    val o = origin
-                    if (o != null && maxRadius > 0f) {
+        }
+
+        // 圆内：实时当前主题界面（始终在同一个组合位置，保证状态保活）
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onSizeChanged { boxSize = it }
+                .drawWithContent {
+                    val p = progress.value
+                    if (reveal == null || localOrigin == null || maxRadius <= 0f || p >= 0.999f) {
+                        drawContent()
+                    } else if (p > 0f) {
                         val r = maxRadius * p
                         val path = Path().apply {
-                            addOval(Rect(o.x - r, o.y - r, o.x + r, o.y + r))
+                            addOval(
+                                Rect(
+                                    localOrigin.x - r,
+                                    localOrigin.y - r,
+                                    localOrigin.x + r,
+                                    localOrigin.y + r,
+                                )
+                            )
                         }
                         clipPath(path) {
                             this@drawWithContent.drawContent()
                         }
                     }
-                    // 还没完成布局测量（origin/maxRadius 为 0）时只显示旧主题底色
-                }
-            },
-    ) {
-        content()
+                    // p <= 0：圆内不绘制，屏幕只显示圆外旧主题快照
+                },
+        ) {
+            content()
+        }
     }
 
-    LaunchedEffect(origin, maxRadius) {
-        if (origin != null && maxRadius > 0f) {
-            progress.snapTo(0f)
-            progress.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
-            // 揭示完成后再把系统栏图标切到新主题明暗（动画期间沿用旧主题，避免撞色）
-            val activity = context.findActivity()
-            if (activity != null && !activity.isFinishing) {
-                val dark = ThemeManager.isDark(activity)
-                val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-                controller.isAppearanceLightStatusBars = !dark
-                controller.isAppearanceLightNavigationBars = !dark
-            }
+    LaunchedEffect(reveal?.id, localOrigin, maxRadius, targetLive) {
+        if (reveal == null || localOrigin == null || maxRadius <= 0f) return@LaunchedEffect
+        val target = if (targetLive) 1f else 0f
+        val remaining = abs(progress.value - target)
+        if (remaining > 0.0005f) {
+            // 打断重定向：从当前进度继续，按剩余距离等比缩短时长（最短 110ms）
+            val durationMs = max(REVEAL_MIN_DURATION_MS, (REVEAL_DURATION_MS * remaining).toInt())
+            progress.animateTo(
+                targetValue = target,
+                animationSpec = tween(durationMillis = durationMs, easing = RevealEasing),
+            )
         }
+        ThemeManager.settleReveal(context, targetLive)
     }
 }

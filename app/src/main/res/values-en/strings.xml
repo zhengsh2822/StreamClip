@@ -447,7 +447,6 @@
     <string name="merge_queue_empty">No videos selected. Tap above to add clips.</string>
     <string name="merge_queue_title">Merge Queue</string>
     <string name="no_video_encoder">No available video encoder found</string>
-    <string name="pause">Pause</string>
     <string name="settings_group_output">Output &amp; Processing</string>
     <string name="settings_group_system">Features &amp; System</string>
     <string name="share">Share</string>

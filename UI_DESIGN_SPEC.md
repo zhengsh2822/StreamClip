@@ -22,7 +22,7 @@ Color(0xFF0F172A)
 ```
 
 - Token 定义：`app/src/main/res/values/colors.xml` + `values-night/colors.xml`
-- Compose 映射：`ui/theme/LcTheme.kt` 的 `LcColors`（`colorResource(R.color.lc_*)`，深浅色自动切换）
+- Compose 映射：`ui/theme/LcTheme.kt` 的 `LcColors`（跟随 `ThemeManager.darkState`，用亮/暗两份 Configuration 的 `createConfigurationContext` 解析 `@color/lc_*`，应用内切换即时换色）
 - 构建守卫 `checkColors` 禁止除 `com/kyant/`（原样拷入的液态玻璃底座）以外的 Kotlin 文件出现 `Color(0x...)` 字面量
 
 ### 1.2 核心 Token（浅色 / 深色自动切换）
@@ -204,11 +204,13 @@ MainActivity（BaseActivity）
 | 底部液态玻璃导航 | 原版 `LiquidBottomTabs`：拖动跟手、果冻拉伸、弹簧吸附、选中胶囊放大镜折射 |
 | 列表拖拽排序（功能排序） | 长按拖动，跨半项高度即换位（状态列表按 id key） |
 
-### 6.3 主题切换动画
+### 6.3 主题切换动画（应用内可打断）
 
-- `BaseActivity`：`setDefaultNightMode` 重建后，新界面从按钮位置圆形展开（420ms，`fast_out_slow_in`），单向不收回。
-- Compose 点击处理：`LcAppRoot` 通过 `LayoutCoordinates.localToWindow` + decor 屏幕位置计算按钮中心，调用 `ThemeManager.rememberRevealOrigin(x, y)` 后 `MainActivity.requestThemeToggle()`（`themeSwitching` 防重入，`onResume` 复位）。
-- 禁止纯色遮罩、禁止反射替换 `LayoutInflater.mFactory2`。
+- 主题为**应用内状态**：`ThemeManager.darkState`（Compose `MutableState<Boolean>`）驱动 `LcColors` 动态换色，切换主题**不重建 Activity**；仅冷启动时由 `StreamClipApp` 按保存模式应用一次系统夜间资源。
+- 圆形揭示由根层 `LcThemeReveal` 实现：切换前用 `PixelCopy` 抓当前窗口快照作为圆外旧主题底，圆内是实时新主题界面，整屏椭圆裁剪（含状态栏与小白条/手势条后方）。
+- 动画用 `Animatable` + **丝滑缓出**（550ms，`CubicBezierEasing(0.22f, 0.61f, 0.36f, 1f)`，ease-out-cubic，从按钮位置自然放大、无首帧猛撑）驱动半径：每次新揭示以独立 `Animatable(0f)` 起步；展开途中再次点击主题按钮会翻转目标（`revealTargetLive`），圆从当前进度反向收缩/再次展开并按剩余距离等比缩短时长（最短 110ms），实现**可打断**；到达边界后 `ThemeManager.settleReveal` 结算最终主题与系统栏图标明暗。
+- 揭示期间系统栏图标沿用圆外旧主题明暗，结算后切到最终主题；无实色条遮挡系统栏区域。
+- 禁止 `ViewAnimationUtils.createCircularReveal`（与 Compose 硬件渲染层叠加会花屏）、禁止纯色遮罩、禁止反射替换 `LayoutInflater.mFactory2`。
 
 ---
 

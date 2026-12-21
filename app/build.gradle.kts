@@ -28,8 +28,8 @@ android {
         applicationId = "com.zhengsh2822.streamclip"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "2.3.1"
+        versionCode = 18
+        versionName = "2.4.0"
     }
 
     signingConfigs {

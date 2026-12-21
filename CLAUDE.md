@@ -42,7 +42,7 @@ StreamClip（轻剪辑）— Android 视频处理工具，基于 FFmpeg 实现�
 - **`com/kyant/backdrop`**：BandPilot / AndroidLiquidGlass 原版源码（36 文件，勿改）
 - **Service**：`FFmpegService`（singleton，核心 FFmpeg 封装）、`BatchTaskService`（前台服务）、`TaskQueueManager`（StateFlow 任务队列）
 - **Model**：`TaskType`、`TaskStatus`、`TaskConfig`、`CompressConfig`、`BatchTaskItem`、`MediaInfo`、`ModuleGroup`（4 大类 / 组内 tab）
-- **Utility**：`FileUtils`、`FileOpener`、`SettingsManager`、`SessionStore`、`LogCollector`、`CrashHandler`、`LocaleHelper`、`ThemeManager`（主题切换 + 圆形揭示起点）
+- **Utility**：`FileUtils`、`FileOpener`、`SettingsManager`、`SessionStore`、`LogCollector`、`CrashHandler`、`LocaleHelper`、`ThemeManager`（应用内主题状态 + 可打断圆形揭示控制器）、`StreamClipApp`（冷启动应用一次保存主题）
 
 ### FFmpeg Integration
 

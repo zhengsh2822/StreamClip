@@ -1,5 +1,6 @@
 package com.pisces312.streamclip.ui.theme
 
+import android.content.res.Configuration
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -18,7 +19,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.core.content.ContextCompat
 import com.pisces312.streamclip.R
 import com.pisces312.streamclip.ui.squircle.LcTokens
 import com.pisces312.streamclip.ui.squircle.SquirclePath
@@ -192,66 +193,78 @@ object LcTheme {
 
 @Composable
 private fun rememberLcColors(): LcColors {
-    val dark = ThemeManager.isDark(LocalContext.current)
-    return LcColors(
+    val context = LocalContext.current
+    // 主题切换为应用内状态驱动（不重建 Activity）：读取 ThemeManager.darkState 触发重组换色
+    val dark = ThemeManager.darkState.value
+    val baseConfig = context.resources.configuration
+    val paletteContext = remember(dark, baseConfig) {
+        val config = Configuration(baseConfig)
+        config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            (if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
+        context.createConfigurationContext(config)
+    }
+    return remember(dark, paletteContext) {
+        fun color(resId: Int): Color = Color(ContextCompat.getColor(paletteContext, resId))
+        LcColors(
         dark = dark,
-        canvas = colorResource(R.color.lc_canvas),
-        canvasFade = colorResource(R.color.lc_canvas_fade),
-        canvasFadeMid = colorResource(R.color.lc_canvas_fade_mid),
-        card = colorResource(R.color.lc_card),
-        cardBorder = colorResource(R.color.lc_card_border),
-        sheet = colorResource(R.color.lc_sheet),
-        sheetBorder = colorResource(R.color.lc_sheet_border),
-        navBg = colorResource(R.color.lc_nav_bg),
-        navThumb = colorResource(R.color.lc_nav_thumb),
-        toastBg = colorResource(R.color.lc_toast_bg),
-        toastText = colorResource(R.color.lc_toast_text),
-        navShadowSpot = colorResource(R.color.lc_nav_shadow_spot),
-        navShadowAmbient = colorResource(R.color.lc_nav_shadow_ambient),
-        navStroke = colorResource(R.color.lc_nav_stroke),
-        inset = colorResource(R.color.lc_inset),
-        insetSoft = colorResource(R.color.lc_inset_soft),
-        segmentTrack = colorResource(R.color.lc_segment_track),
-        segmentThumb = colorResource(R.color.lc_segment_thumb),
-        inkPrimary = colorResource(R.color.lc_ink_primary),
-        inkSecondary = colorResource(R.color.lc_ink_secondary),
-        inkMuted = colorResource(R.color.lc_ink_muted),
-        inkOnAccent = colorResource(R.color.lc_ink_on_accent),
-        blue = colorResource(R.color.lc_blue),
-        bluePressed = colorResource(R.color.lc_blue_pressed),
-        sky = colorResource(R.color.lc_sky),
-        blueSoft = colorResource(R.color.lc_blue_soft),
-        skySoft = colorResource(R.color.lc_sky_soft),
-        mint = colorResource(R.color.lc_mint),
-        mintSoft = colorResource(R.color.lc_mint_soft),
-        amber = colorResource(R.color.lc_amber),
-        amberSoft = colorResource(R.color.lc_amber_soft),
-        rose = colorResource(R.color.lc_rose),
-        roseSoft = colorResource(R.color.lc_rose_soft),
-        border = colorResource(R.color.lc_border),
-        borderStrong = colorResource(R.color.lc_border_strong),
-        divider = colorResource(R.color.lc_divider),
-        switchOff = colorResource(R.color.lc_switch_off),
-        ripple = colorResource(R.color.lc_ripple),
-        glass = colorResource(R.color.lc_glass),
-        glassBorder = colorResource(R.color.lc_glass_border),
-        scrim = colorResource(R.color.lc_scrim),
-        waveformGrid = colorResource(R.color.waveform_grid),
-        waveformSelected = colorResource(R.color.waveform_selected),
-        waveformUnselected = colorResource(R.color.waveform_unselected),
-        waveformUnselectedBg = colorResource(R.color.waveform_unselected_bkgnd),
-        waveformBorder = colorResource(R.color.waveform_border),
-        waveformPlayback = colorResource(R.color.waveform_playback),
-        waveformTimecode = colorResource(R.color.waveform_timecode),
-        waveformTimecodeShadow = colorResource(R.color.waveform_timecode_shadow),
-        waveformScrollbarTrack = colorResource(R.color.waveform_scrollbar_track),
-        waveformScrollbarThumb = colorResource(R.color.waveform_scrollbar_thumb),
-        waveformHighlight = colorResource(R.color.waveform_highlight),
-        waveformHighlightBorder = colorResource(R.color.waveform_highlight_border),
-        white = colorResource(R.color.white),
-        black = colorResource(R.color.black),
-        transparent = colorResource(R.color.transparent),
-    )
+        canvas = color(R.color.lc_canvas),
+        canvasFade = color(R.color.lc_canvas_fade),
+        canvasFadeMid = color(R.color.lc_canvas_fade_mid),
+        card = color(R.color.lc_card),
+        cardBorder = color(R.color.lc_card_border),
+        sheet = color(R.color.lc_sheet),
+        sheetBorder = color(R.color.lc_sheet_border),
+        navBg = color(R.color.lc_nav_bg),
+        navThumb = color(R.color.lc_nav_thumb),
+        toastBg = color(R.color.lc_toast_bg),
+        toastText = color(R.color.lc_toast_text),
+        navShadowSpot = color(R.color.lc_nav_shadow_spot),
+        navShadowAmbient = color(R.color.lc_nav_shadow_ambient),
+        navStroke = color(R.color.lc_nav_stroke),
+        inset = color(R.color.lc_inset),
+        insetSoft = color(R.color.lc_inset_soft),
+        segmentTrack = color(R.color.lc_segment_track),
+        segmentThumb = color(R.color.lc_segment_thumb),
+        inkPrimary = color(R.color.lc_ink_primary),
+        inkSecondary = color(R.color.lc_ink_secondary),
+        inkMuted = color(R.color.lc_ink_muted),
+        inkOnAccent = color(R.color.lc_ink_on_accent),
+        blue = color(R.color.lc_blue),
+        bluePressed = color(R.color.lc_blue_pressed),
+        sky = color(R.color.lc_sky),
+        blueSoft = color(R.color.lc_blue_soft),
+        skySoft = color(R.color.lc_sky_soft),
+        mint = color(R.color.lc_mint),
+        mintSoft = color(R.color.lc_mint_soft),
+        amber = color(R.color.lc_amber),
+        amberSoft = color(R.color.lc_amber_soft),
+        rose = color(R.color.lc_rose),
+        roseSoft = color(R.color.lc_rose_soft),
+        border = color(R.color.lc_border),
+        borderStrong = color(R.color.lc_border_strong),
+        divider = color(R.color.lc_divider),
+        switchOff = color(R.color.lc_switch_off),
+        ripple = color(R.color.lc_ripple),
+        glass = color(R.color.lc_glass),
+        glassBorder = color(R.color.lc_glass_border),
+        scrim = color(R.color.lc_scrim),
+        waveformGrid = color(R.color.waveform_grid),
+        waveformSelected = color(R.color.waveform_selected),
+        waveformUnselected = color(R.color.waveform_unselected),
+        waveformUnselectedBg = color(R.color.waveform_unselected_bkgnd),
+        waveformBorder = color(R.color.waveform_border),
+        waveformPlayback = color(R.color.waveform_playback),
+        waveformTimecode = color(R.color.waveform_timecode),
+        waveformTimecodeShadow = color(R.color.waveform_timecode_shadow),
+        waveformScrollbarTrack = color(R.color.waveform_scrollbar_track),
+        waveformScrollbarThumb = color(R.color.waveform_scrollbar_thumb),
+        waveformHighlight = color(R.color.waveform_highlight),
+        waveformHighlightBorder = color(R.color.waveform_highlight_border),
+        white = color(R.color.white),
+        black = color(R.color.black),
+        transparent = color(R.color.transparent),
+        )
+    }
 }
 
 @Composable
