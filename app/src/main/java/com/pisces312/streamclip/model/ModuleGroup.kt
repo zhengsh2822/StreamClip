@@ -28,7 +28,7 @@ data class ModuleGroup(
     @StringRes val subtitleRes: Int,
     /** 底部导航图标。 */
     val iconRes: Int,
-    /** 组内子模块 id 列表，对应 [com.pisces312.streamclip.adapter.MainPagerAdapter] 的 tab id。 */
+    /** 组内子模块 id 列表，对应主界面内容分发（LcGroupContent）的 tab id。 */
     val tabIds: List<String>
 ) {
     /** 是否只有一个子模块（此时隐藏顶部 tab）。 */

@@ -1,131 +1,82 @@
 package com.pisces312.streamclip
 
-import com.pisces312.streamclip.ui.LcAlert
-import com.pisces312.streamclip.ui.LcToast
-
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
-import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
-import com.pisces312.streamclip.BaseActivity
-import com.pisces312.streamclip.databinding.ActivityLogBinding
-import com.pisces312.streamclip.util.LogCollector
+import androidx.activity.compose.setContent
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.pisces312.streamclip.ui.app.LcStandaloneScaffold
+import com.pisces312.streamclip.ui.components.LcVectorIconButton
+import com.pisces312.streamclip.ui.components.rememberLcUiState
+import com.pisces312.streamclip.ui.screens.log.LogScreen
+import com.pisces312.streamclip.ui.state.LogState
 
-/**
- * 日志查看页面
- */
+/** 日志查看页（Compose）。 */
 class LogActivity : BaseActivity() {
 
-    private lateinit var binding: ActivityLogBinding
+    override val drawsBehindStatusBar: Boolean get() = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityLogBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = getString(R.string.title_logs)
-
-        binding.fabScrollBottom.setOnClickListener {
-            binding.logScrollView.post {
-                binding.logScrollView.fullScroll(android.view.View.FOCUS_DOWN)
+        setContent {
+            val context = LocalContext.current
+            val title = stringResource(R.string.title_logs)
+            val ui = rememberLcUiState()
+            val state = remember { LogState() }
+            LcStandaloneScaffold(
+                title = title,
+                onBack = { finish() },
+                ui = ui,
+                actions = {
+                    LcVectorIconButton(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = stringResource(R.string.copy_logs),
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("StreamClip Logs", state.logText))
+                            ui.toast(context.getString(R.string.logs_copied))
+                        },
+                    )
+                    LcVectorIconButton(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = stringResource(R.string.share_logs),
+                        onClick = {
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.share_logs_subject))
+                                putExtra(Intent.EXTRA_TEXT, state.logText)
+                            }
+                            context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.share_logs)))
+                        },
+                    )
+                    LcVectorIconButton(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = stringResource(R.string.clear_logs_title),
+                        onClick = {
+                            ui.alert(
+                                title = context.getString(R.string.clear_logs_title),
+                                message = context.getString(R.string.clear_logs_confirm),
+                                positive = context.getString(R.string.yes),
+                                negative = context.getString(R.string.no),
+                                onPositive = {
+                                    state.clear(context)
+                                    ui.toast(context.getString(R.string.logs_cleared))
+                                },
+                            )
+                        },
+                    )
+                },
+            ) {
+                LogScreen(state)
             }
         }
-
-        loadLogs()
-    }
-
-    private fun loadLogs() {
-        val logs = StringBuilder()
-
-        // 显示崩溃日志（如果有）
-        val crashLogs = LogCollector.getCrashLogs(this)
-        if (crashLogs.isNotEmpty()) {
-            logs.appendLine(getString(R.string.log_section_crash))
-            logs.appendLine(crashLogs)
-            logs.appendLine("\n" + getString(R.string.log_section_app))
-        }
-
-        // 显示文件日志
-        val fileLogs = LogCollector.getFileLogs(this)
-        if (fileLogs.isNotEmpty()) {
-            logs.append(fileLogs)
-        } else {
-            // 如果没有文件日志，显示内存日志
-            LogCollector.getMemoryLogs().forEach {
-                logs.appendLine(it.format())
-            }
-        }
-
-        binding.logTextView.text = logs.toString()
-
-        // 加载后自动滚到底部
-        binding.logScrollView.post {
-            binding.logScrollView.fullScroll(android.view.View.FOCUS_DOWN)
-        }
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_log, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            android.R.id.home -> {
-                finish()
-                true
-            }
-            R.id.action_copy -> {
-                copyLogs()
-                true
-            }
-            R.id.action_share -> {
-                shareLogs()
-                true
-            }
-            R.id.action_clear -> {
-                clearLogs()
-                true
-            }
-            else -> super.onOptionsItemSelected(item)
-        }
-    }
-
-    private fun copyLogs() {
-        val logs = binding.logTextView.text.toString()
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("StreamClip Logs", logs))
-        LcToast.show(this, getString(R.string.logs_copied))
-    }
-
-    private fun shareLogs() {
-        val logs = binding.logTextView.text.toString()
-        val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(android.content.Intent.EXTRA_SUBJECT, getString(R.string.share_logs_subject))
-            putExtra(android.content.Intent.EXTRA_TEXT, logs)
-        }
-        startActivity(android.content.Intent.createChooser(shareIntent, getString(R.string.share_logs)))
-    }
-
-    private fun clearLogs() {
-        LcAlert.show(
-            context = this,
-            title = getString(R.string.clear_logs_title),
-            message = getString(R.string.clear_logs_confirm),
-            positive = getString(R.string.yes),
-            negative = getString(R.string.no),
-            onPositive = {
-                LogCollector.clearLogs(this)
-                binding.logTextView.text = ""
-                LcToast.show(this, getString(R.string.logs_cleared))
-            }
-        )
-            .show()
     }
 }

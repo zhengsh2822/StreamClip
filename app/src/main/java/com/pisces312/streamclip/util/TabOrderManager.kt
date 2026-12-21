@@ -10,7 +10,7 @@ object TabOrderManager {
     private const val KEY_ORDER = "tab_order"
 
     // Master list of all tabs. New tabs are appended to the end by default.
-    // When adding a new tab, also update: TAB_ICONS, MainPagerAdapter, MainActivity, TabOrderActivity.
+    // When adding a new tab, also update: TAB_ICONS, ModuleGroups, TabOrderState.
     //
     // 注意：「设置」不在导航栏中，改为右上角齿轮按钮打开 SettingsActivity。
     val DEFAULT_ORDER = if (BuildConfig.DEBUG) {

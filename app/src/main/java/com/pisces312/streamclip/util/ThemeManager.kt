@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.PointF
 import android.view.View
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.ContextCompat
+import com.pisces312.streamclip.R
 
 /**
  * 深浅色主题管理（参考青龙项目的主题切换架构）。
@@ -35,6 +37,15 @@ object ThemeManager {
      * 所以点击时先把按钮中心记下来，由新 Activity 消费并播放揭示动画。
      */
     private var pendingRevealOrigin: PointF? = null
+
+    /** 切换前主题的画布底色（圆外背景，避免重建后出现纯黑底）。 */
+    private var pendingRevealBackground: Int? = null
+
+    /** 切换前的深浅状态（true = 旧主题深色）：揭示动画期间系统栏图标沿用旧主题明暗。 */
+    private var pendingRevealFromDark: Boolean? = null
+
+    /** 主题揭示规格：起点屏幕坐标 + 旧主题画布底色。 */
+    data class RevealSpec(val x: Float, val y: Float, val background: Int)
 
     /** 跟随系统。 */
     const val MODE_SYSTEM = 0
@@ -86,7 +97,12 @@ object ThemeManager {
      * 重建后的圆形揭示由 [BaseActivity] 消费 [consumeTransition] 完成。
      */
     fun toggle(context: Context) {
-        val next = if (isDark(context)) MODE_LIGHT else MODE_DARK
+        val fromDark = isDark(context)
+        val next = if (fromDark) MODE_LIGHT else MODE_DARK
+        // 记录旧主题的画布底色与深浅状态：重建后 Compose 圆形揭示用旧底色填充圆外区域，
+        // 动画期间系统栏图标沿用旧主题明暗（满屏圆形揭示，不做状态栏/导航栏实色条）
+        pendingRevealBackground = ContextCompat.getColor(context, R.color.lc_canvas)
+        pendingRevealFromDark = fromDark
         // 用 commit 而不是 apply：切换后立刻重建，异步落盘没完成就被杀进程会退回跟随系统
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -134,10 +150,35 @@ object ThemeManager {
         )
     }
 
-    /** 取出并清空揭示起点；没有则返回 null（普通启动不播放动画）。 */
-    fun consumeRevealOrigin(): PointF? {
-        val origin = pendingRevealOrigin
-        pendingRevealOrigin = null
-        return origin
+    /** 记录揭示起点（屏幕坐标，Compose 侧用）。必须在 [toggle] 之前调用。 */
+    fun rememberRevealOrigin(x: Float, y: Float) {
+        pendingRevealOrigin = PointF(x, y)
     }
+
+    /**
+     * 取出并清空主题揭示规格；没有则返回 null（普通启动不播放动画）。
+     *
+     * 注意：Compose 层（LcThemeReveal）消费该规格完成圆形展开，
+     * 不再使用 ViewAnimationUtils.createCircularReveal（与 Compose 渲染层叠加会花屏）。
+     */
+    fun consumeRevealSpec(): RevealSpec? {
+        val origin = pendingRevealOrigin
+        val background = pendingRevealBackground
+        pendingRevealOrigin = null
+        pendingRevealBackground = null
+        pendingRevealFromDark = null
+        if (origin == null) return null
+        return RevealSpec(
+            x = origin.x,
+            y = origin.y,
+            background = background ?: 0xFF0F1115.toInt(),
+        )
+    }
+
+    /**
+     * 主题揭示期间系统栏图标应使用的旧主题深浅状态（不消费）。
+     * 无揭示动画时返回 null（按新主题正常设置图标）。
+     */
+    fun pendingRevealOldDark(): Boolean? =
+        if (pendingRevealOrigin != null) pendingRevealFromDark else null
 }

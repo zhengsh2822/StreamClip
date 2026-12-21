@@ -1,89 +1,25 @@
 package com.pisces312.streamclip.ui
 
-import android.content.Intent
-import com.pisces312.streamclip.R
-import com.pisces312.streamclip.ui.LcToast
-import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
+import androidx.activity.compose.setContent
+import androidx.compose.ui.res.stringResource
 import com.pisces312.streamclip.BaseActivity
-import androidx.core.view.isVisible
-import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
-import com.pisces312.streamclip.adapter.BatchTaskAdapter
-import com.pisces312.streamclip.databinding.ActivityBatchTaskBinding
-import com.pisces312.streamclip.service.BatchTaskService
-import com.pisces312.streamclip.service.TaskQueueManager
-import kotlinx.coroutines.launch
+import com.pisces312.streamclip.R
+import com.pisces312.streamclip.ui.app.LcStandaloneScaffold
+import com.pisces312.streamclip.ui.screens.log.BatchTaskScreen
 
+/** 批量任务列表页（Compose）。 */
 class BatchTaskActivity : BaseActivity() {
 
-    private lateinit var binding: ActivityBatchTaskBinding
-    private lateinit var adapter: BatchTaskAdapter
+    override val drawsBehindStatusBar: Boolean get() = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityBatchTaskBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-
-        adapter = BatchTaskAdapter(
-            onRetry = { taskId ->
-                TaskQueueManager.retryTask(taskId)
-                refreshTasks()
-            },
-            onCancel = { taskId ->
-                TaskQueueManager.markCancelled(taskId)
-                refreshTasks()
-            },
-            onOpen = { outputPath ->
-                try {
-                    val uri = androidx.core.content.FileProvider.getUriForFile(
-                        this,
-                        "${packageName}.fileprovider",
-                        java.io.File(outputPath)
-                    )
-                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, "video/*")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    startActivity(intent)
-                } catch (e: Exception) {
-                    LcToast.show(this, getString(R.string.cannot_open_file))
-                }
-            }
-        )
-
-        binding.recyclerTasks.layoutManager = LinearLayoutManager(this)
-        binding.recyclerTasks.adapter = adapter
-
-        binding.fabClear.setOnClickListener {
-            TaskQueueManager.clearCompleted()
-            refreshTasks()
-        }
-
-        observeTasks()
-    }
-
-    private fun observeTasks() {
-        lifecycleScope.launch {
-            TaskQueueManager.taskFlow.collect { tasks ->
-                adapter.submitList(tasks)
-                binding.emptyView.isVisible = tasks.isEmpty()
+        setContent {
+            val title = stringResource(R.string.batch_tasks)
+            LcStandaloneScaffold(title = title, onBack = { finish() }) {
+                BatchTaskScreen()
             }
         }
-    }
-
-    private fun refreshTasks() {
-        val tasks = TaskQueueManager.getAllTasks()
-        adapter.submitList(tasks)
-        binding.emptyView.isVisible = tasks.isEmpty()
-    }
-
-    override fun onSupportNavigateUp(): Boolean {
-        finish()
-        return true
     }
 }

@@ -1,6 +1,7 @@
-# StreamClip UI 设计架构规则
+# StreamClip UI 设计架构规则（Compose 版）
 
 > **用途**：新增功能、同步上游代码时**必须遵守**的契约。
+> **架构**：全量 Jetpack Compose（对齐 BandPilot 的 theme / components / screens 架构 + 液态玻璃底部导航）。
 > **风格**：中文 + 单字重 + 四档字号 + Token 化配色 + 弹簧物理交互。
 > **禁止**：自行引入新字号、新配色、新组件形态、英文 UI 文案。
 
@@ -8,286 +9,256 @@
 
 ## 1. 色彩系统（Token）
 
-### 1.1 颜色一律通过 `lc_*` Token 获取，禁止写死
+### 1.1 颜色唯一来源是 `lc_*` 资源，Compose 通过 `LcTheme.colors` 读取
 
 ```kotlin
-// ✅ 正确
-view.setTextColor(context.lc(R.color.lc_ink_primary))
-drawable.fillColor = context.lc(R.color.lc_card)
+// ✅ 正确（Compose）
+val colors = LcTheme.colors
+Modifier.background(colors.card)
+Text(color = colors.inkPrimary)
 
-// ❌ 错误：写死颜色导致另一套主题下隐形
-view.setTextColor(Color.WHITE)
+// ❌ 错误：写死颜色导致另一套主题下隐形（checkColors 守卫会拦截 Color(0x...)）
+Color(0xFF0F172A)
 ```
+
+- Token 定义：`app/src/main/res/values/colors.xml` + `values-night/colors.xml`
+- Compose 映射：`ui/theme/LcTheme.kt` 的 `LcColors`（`colorResource(R.color.lc_*)`，深浅色自动切换）
+- 构建守卫 `checkColors` 禁止除 `com/kyant/`（原样拷入的液态玻璃底座）以外的 Kotlin 文件出现 `Color(0x...)` 字面量
 
 ### 1.2 核心 Token（浅色 / 深色自动切换）
 
 | Token | 浅色 | 深色 | 用途 |
 |---|---|---|---|
-| `lc_canvas` | `#F7F7F7` | `#12151B` | 页面背景 |
-| `lc_card` | `#FFFFFF` | `#1B2029` | 卡片 / 弹窗面板 |
-| `lc_inset` | `#E7EBEF` | `#2A2E36` | 分隔 / 凹陷区 |
+| `lc_canvas` | `#F4F4F4` | `#0F1115` | 页面背景 |
+| `lc_card` | `#F7F7F7` | `#1A1D23` | 卡片 |
+| `lc_sheet` | `#FFFFFF` | `#262A33` | 弹层 / 弹窗面板（必须比卡片更亮） |
+| `lc_inset` | `#EEF2F8` | `#23262E` | 内嵌槽 / 分割 / 输入框底 |
 | `lc_ink_primary` | `#0F172A` | `#F1F5F9` | 主文字 |
-| `lc_ink_secondary` | `#5B6472` | `#AEB6C2` | 副标题 / 图标 |
-| `lc_ink_muted` | `#8A93A3` | `#697180` | 提示 / 辅助 |
-| `lc_blue` | `#2D6CFF` | `#3B82F6` | 选中 / 主色 |
-| `lc_blue_soft` | `#EEF4FF` | `#182234` | 选中底 |
-| `lc_border` | `#D6DCE2` | `#2A2E36` | 分割线 / 描边 |
-| `lc_scrim` | `#400F172A` | `#99000000` | 弹窗遮罩 |
+| `lc_ink_secondary` | `#64748B` | `#A8B3C4` | 副标题 / 图标 |
+| `lc_ink_muted` | `#94A3B8` | `#6B7688` | 提示 / 辅助 |
+| `lc_blue` | `#399EEE` | `#399EEE` | 选中 / 主色 |
+| `lc_sky` | `#0EA5E9` | `#38BDF8` | 主渐变终点 |
+| `lc_blue_soft` | `#EFF7FD` | `#1E2F40` | 选中底 / 空状态导入卡 |
+| `lc_mint` / `lc_amber` / `lc_rose` | 成功 / 警告 / 错误 | 同语义 | 语义状态色 |
+| `lc_border` / `lc_divider` | 极轻描边 / 分割线 | 低透明白 | 边界 |
 
 ### 1.3 强调色按语义映射（不是按彩虹枚举）
 
 | 语义 | Token | 典型场景 |
 |---|---|---|
-| 成功 / 选中 | `lc_blue` | 主开关、选中项、主按钮 |
-| 警告 / 高负载 | `lc_amber` | GPU 显存 >90%、繁忙 |
-| 错误 / 限速 | `lc_rose` | 失败、限购 |
-| 中性 | `lc_ink_*` | 正文、禁用 |
+| 成功 / 选中 | `lc_blue` / `lc_mint` | 主按钮、主开关、完成徽章 |
+| 警告 / 高负载 | `lc_amber` | 缓存文件提示、取消态 |
+| 错误 / 失败 | `lc_rose` | 失败状态、删除图标 |
+| 中性 | `lc_ink_*` | 正文、禁用、提示 |
 
 ---
 
 ## 2. 字体系统
 
-### 2.1 四档字号，相邻至少差 4sp
+### 2.1 四档字号（共 5 个 Token），相邻至少差 4sp
 
-| 层级 | 字号 | 用途 | 样式类 |
-|---|---|---|---|
-| **L1** | 24sp | 页面大标题 | `Text.Lc.Title` |
-| **L2** | 18sp | 卡片标题、按钮、数值 | `Text.Lc.Section` |
-| **L4** | 16sp | 顶部 tab、正文、参数行 | `Text.Lc.Body` |
-| **L5** | 12sp | 辅助说明、值胶囊、徽标、导航文字 | `Text.Lc.BodySecondary` / `Text.Lc.Subtitle` |
+| 层级 | 字号 Token | 字面值 | 用途 | Compose 样式 |
+|---|---|---|---|---|
+| **L1** | `text_title` | 24sp | 页面大标题 / 独立页顶栏标题 | `LcTheme.typography.title` |
+| **L2** | `text_display` | 20sp | 数值强调（等宽数字）/ 弹窗标题 | `LcTheme.typography.display` |
+| **L3** | `text_section` | 18sp | 卡片标题 / 主次按钮 | `LcTheme.typography.section` |
+| **L4** | `text_body` | 16sp | 正文 / 参数行 / 顶部 tab / 输入框 | `LcTheme.typography.body` |
+| **L5** | `text_caption` | 12sp | 辅助说明 / 值胶囊 / 徽章 / 底部导航 | `LcTheme.typography.caption` |
 
 **规则**：
-- 新增文案必须归入这四档之一，**禁止出现 13/15/17/20 这类中间值**。
-- 左右并排时，左（标题）与右（值）必须相差 ≥4sp（如 16 / 12）。
-- 用样式类（`style="@style/Text.Lc.Body"`），**不要在布局里写 `android:textSize`**。
+- 字号唯一来源是 `res/values/dimens.xml`；`LcTypography` 通过 `resources.getDimension` 换算为 `TextUnit`。
+- **禁止**在 Compose 写 `fontSize = 16.sp` 这类数字字面量（构建守卫 `checkTypography` 拦截）。
+- 文字统一走 `LcText` 组件或显式传 `LcTheme.typography.*`。
 
-### 2.2 单字重 700
+### 2.2 单字重
 
-- 全项目**只有 MiSans Demibold**（`res/font/misans_demibold.ttf`）。
-- `font_misans.xml` 把 400 / 500 / 700 全部映射到 demibold。
-- **禁止**引入第二个字重文件（已清理 regular/medium）。
-- 层级只靠**字号 + 颜色**，不靠字重。
+- 全项目只有 `MiSans Demibold`（`res/font/misans_demibold.ttf`），`LcFontFamily` 映射为 `FontWeight.Normal`。
+- 层级只靠**字号 + 颜色**；所有 TextStyle 的 `fontWeight` 都是 Normal（不再叠加粗体，避免合成加粗跑偏）。
 
 ---
 
-## 3. 圆角与阴影
+## 3. 圆角与形状
 
-### 3.1 G2 圆角（`LcTokens`）
+### 3.1 G2 连续圆角（`LcShapes` / `lcShape`）
 
-| 常量 | 值 | 用途 |
-|---|---|---|
-| `RADIUS_CARD` | 12dp | 卡片 |
-| `RADIUS_SHEET` | 24dp | 弹窗面板 |
-| `RADIUS_PILL` | 999dp | 胶囊（按钮、滑块、值胶囊） |
+| 常量（`LcTokens`） | 值 | 用途 | Compose |
+|---|---|---|---|
+| `RADIUS_CARD` | 20dp | 卡片 / 虚线导入卡 | `LcTheme.shapes.card` |
+| `RADIUS_BUTTON` | 16dp | 主/次按钮 | `LcTheme.shapes.button` |
+| `RADIUS_INSET` | 12dp | 内嵌槽 / 分段器 / 选项格 / 输入框 | `LcTheme.shapes.inset` |
+| `RADIUS_SHEET` | 24dp | 底部弹层 | `LcTheme.shapes.sheet` |
+| `RADIUS_CHIP` | 999dp | 胶囊 / 徽章 / 导航 | `LcTheme.shapes.pill` |
 
-```kotlin
-view.applySquircle(radius = LcTokens.RADIUS_CARD.dp, fillColor = ...)
-```
+- Compose 侧 `LcSquircleShape` 直接复用 `SquirclePath`（`ui/squircle/SquirclePath.kt`，L_RATIO=1.528665），与旧 View 版同一套连续曲率算法。
+- 其他圆角（如值胶囊 8dp、选项格 16dp）用 `lcShape(radius.dp)` 临时缓存。
 
 ### 3.2 阴影
 
-- `shadowBlur = 12~22f.dp`、`shadowDy = 4~6f.dp`、`shadowColor = 0x33000000`。
-- 只在"需要浮起"的元素上用（卡片可选、弹窗面板、悬浮导航、Toast）。
-
-### 3.3 裁剪
-
-- 圆角容器加 `clipToOutline = true`（配合 `applySquircle` 的 `outlineProvider`）。
-- **必须成对**：`clipToOutline` 依赖 `applySquircle` 设置的 outline，缺一不可。
+- 组件阴影统一用 `LcTokens.SHADOW_*` 常量（卡片 `SHADOW_CARD_*`、主 CTA `SHADOW_CTA_*`、次级 `SHADOW_SOFT_*`）。
+- Compose 用 `Modifier.shadow(elevation, shape, ambientColor, spotColor)`。
 
 ---
 
-## 4. 组件体系
+## 4. 组件体系（`ui/components`）
 
 | 组件 | 用途 | 关键点 |
 |---|---|---|
-| `LcPrimaryButton` | 主 CTA | 渐变蓝，按压 0.965 + 弹簧回弹 |
-| `LcSecondaryButton` | 次按钮 | 灰底、变色强调 |
-| `LcGhostButton` | 文字按钮 | 无底、点击处水波纹 |
-| `LcCard` | 卡片 | `clipToOutline` + G2 |
-| `LcInset` | 凹陷卡 | 同上 |
-| `LcParamRow` | 键值行 | 标题(16sp) + 值胶囊(12sp) + 箭头 |
-| `LcSwitchRow` | 开关行 | 标题 + 副标题 + `LcSwitch` |
-| `LcSegmented` | 分段 | 选中态填充 |
-| `LcChip` | 值胶囊 | **恒 12sp**，辅助信息 |
-| `LcBadge` | 徽标 | 12sp，四语义 Tone |
-| `LcCapsuleNav` | 顶部 tab + 底部导航 | 同一组件，两种形态 |
+| `LcText` / `LcIcon` | 文字 / 图标 | 默认 L4 正文 + 主文字色；图标走 `painterResource` + Token 着色 |
+| `LcPrimaryButton` | 主 CTA | 蓝→天蓝渐变、G2 16dp、按压 0.965 弹簧回弹（`lcPressScale`）、每页最多 1 个 |
+| `LcSecondaryButton` | 次按钮 | 卡片底 + 1px 描边、可按需传 `contentColor`（如蓝色） |
+| `LcGhostButton` | 轻量文字按钮 | 蓝软底 8dp 圆角、12sp |
+| `LcIconButton` / `LcVectorIconButton` | 圆形图标按钮 | 顶栏主题/设置、日志页操作 |
+| `LcCard` / `LcInset` / `LcDropZone` | 容器 | 阴影+G2 圆角；导入卡虚线描边 |
+| `LcChip` / `LcBadge` | 值胶囊 / 状态徽章 | 恒 12sp；徽章四语义 Tone |
+| `LcDivider` | 1px 分割线 | `colors.divider` |
+| `LcSwitch` / `LcSwitchRow` | 渐变开关 / 开关行 | 46×26、弹簧 BOUNCY、水平拖拽 + 垂直让位 |
+| `LcSegmented` | 分段控制器 | 白底轨道 + 浅灰滑块 + 蓝字，滑块弹簧 SNAPPY |
+| `LcOptionGrid` | N 格直选 | 选中实心蓝，未选云絮灰 |
+| `LcParamRow` | 参数行 | 标题(16) + 值胶囊(12) + i 提示 + 箭头；支持 `enabled` |
+| `LcInput` | 输入框 | 12dp G2、云絮底 + 1px 描边、12dp 内边距 |
+| `LcSlider` / `LcFloatSlider` | 滑块 | 蓝轨 + 圆形滑块；垂直让位父容器滚动 |
+| `LcTrimSeekBar` | 截取区间条 | Canvas 双圆形手柄 + 拖拽/点轨道 |
+| `LcCapsuleTabs` | 顶部组内胶囊 tab | 白色胶囊 + 选中滑块 + 文字连续插值 + 拖动跟手/磁性吸附/弹簧 |
+| `LcGlassTabBar` | 底部液态玻璃导航 | `com.kyant.backdrop` 原版 `LiquidBottomTabs`（实时采样、折射透镜、拖动跟手、果冻拉伸、弹簧吸附）；API<31 回退静态半透明玻璃 |
+| `LcUiHost` | 全局弹层宿主 | `LcUiState`：alert / picker / singleChoice / input / result / showSheet / toast |
+| `FfmpegLogHost` | FFmpeg 实时日志弹层 | 81% 屏高、命令区 100dp、进度区、日志自动滚底、复制/取消/完成 |
+| `LcSheetFrame` | 底部弹层骨架 | 遮罩+面板弹簧、顶部 120dp 跟手下拉（向上 0.35 阻尼）、返回键、IME/导航栏避让、点面板不穿透 |
+| `LcLifecycle.LcPersistOnPause` | 草稿持久化钩子 | ON_PAUSE + 离开组合时写 SessionStore |
 
 **新增控件**：
-- 必须走 `Lc*` 前缀 + `lc*` 自定义属性（`values/attrs.xml`）。
-- 字号必须是四档之一。
-- 配色必须走 Token。
+- 必须走 `Lc*` 前缀，放在 `ui/components/`。
+- 颜色走 `LcTheme.colors`，字号走 `LcTheme.typography`，圆角走 `LcTheme.shapes` / `lcShape`。
+- 可复用行为不要复制多份（如按钮按压统一 `lcPressScale`、弹层统一 `LcSheetFrame`）。
 
 ---
 
 ## 5. 布局与系统栏
 
-### 5.1 单 Activity 架构
+### 5.1 单 Activity + Compose 根布局
 
 ```
-MainActivity
-└── Fragment（共 8 个，按底部导航组）
+MainActivity（BaseActivity）
+└── setContent { LcTheme { LcAppRoot(activity, uiState) } }
+    └── Box
+        ├── layerBackdrop 内容层：AnimatedContent 4 大类（视频/音频/命令/元数据）
+        │     └── LcGroupContent → Screen（状态由 LcScreenStates 保活）
+        ├── LcTopBar（上实下虚：状态栏纯色 + 渐变区标题行 + 组内 LcCapsuleTabs）
+        ├── LcGlassTabBar（底部液态玻璃导航，浮在内容之上）
+        ├── FfmpegLogHost
+        └── LcUiHost
 ```
 
-禁止再造 Activity。
+独立页面（设置 / 日志 / 批处理任务 / 功能排序 / 音频编辑 / 4 个外部入口）复用 `LcStandaloneScaffold`：
+状态栏纯色 + 56dp 标题行（返回/标题/右侧动作）+ 内容区，内部同样提供 `LocalLcUi`、`LocalLcFfmpegLog`、`LocalLcPagePadding`。
 
 ### 5.2 系统栏适配规则
 
 | 场景 | 处理 |
 |---|---|
-| **页面内容（一般页面）** | `BaseActivity` 给 `content` 加 `systemBars` padding（**不含 IME**） |
-| **页面内容（主界面）** | `MainActivity` 覆写 `drawsBehindStatusBar = true`，顶部 padding 归 0；内容从状态栏下方穿过，由悬浮顶栏淡出 |
-| **底部导航** | 不随键盘上移；固定在屏幕底部 |
-| **弹窗（SpringSheet）** | 用 `max(systemBars, ime)` bottom margin；input 时上移到键盘上方 |
-| **遮罩 / scrim** | 挂 `decorView`（不是 `content`），才能覆盖状态栏 |
+| **主界面内容** | `MainActivity.drawsBehindStatusBar=true`；内容从状态栏下方穿过；避让由实测页眉高度 / 悬浮导航顶边得出（`LocalLcPagePadding`），滚动容器只加**内容 padding**、不裁视口（`LcScreenScroll`） |
+| **独立页面** | `BaseActivity` edge-to-edge；`BaseActivity.drawsBehindStatusBar=true` 由 `LcStandaloneScaffold` 自己画状态栏实底与顶部避让 |
+| **底部导航** | 不随键盘上移；固定在屏幕底部；`navigationBarsPadding` 避让系统栏 |
+| **弹层（LcSheetFrame）** | 底部避让 = `max(systemBars.bottom, ime.bottom)`，无 inset 时 40dp 兜底；面板高度上限 92% 屏高；横向 margin 14dp |
+| **遮罩** | 根 Box 全屏覆盖（含状态栏区域）；弹层期间系统栏图标切浅色，销毁时按 ThemeManager 恢复 |
+| **系统栏图标** | 明暗跟随 `ThemeManager.isDark`（严禁硬编码），`isAppearanceLightStatusBars/NavigationBars` |
 
-**红线**：
-```kotlin
-// ❌ 错误：content 把 IME 高度算进 padding → 导航被键盘顶上去
-basePadding.bottom + maxOf(bars.bottom, ime.bottom)
-
-// ✅ 正确
-basePadding.bottom + bars.bottom
-```
+**红线**：主界面内容容器不要加底部 padding 压缩视口；滚动页用 `LcScreenScroll`（内部 `verticalScroll` 在 `padding` 之前），让内容从悬浮层下方穿过。
 
 ### 5.3 间距约定
 
 | 项 | 值 |
 |---|---|
-| 卡片内边距 | 16dp |
+| 页面左右边距 | 16dp |
+| 卡片内边距 | 12 / 14 / 16 / 20dp（按信息密度） |
 | 区块间 | 8dp |
-| 组间 | 12dp |
+| 卡片间 | 12dp |
+| 组间 | 16dp |
 | 弹窗左右边距 | 14dp（不铺满屏） |
-| 底部导航 | 高 60dp、底部 margin 跟随系统栏动态计算（`MainActivity#applyNavWindowInsets`）、图标↔文字 gap 4dp |
-| 顶部 tab | 高 55dp、innerPad 3dp |
-
-### 5.4 悬浮避让（顶部 + 底部，同一套机制）
-
-**通用规则**
-
-- 页面容器**不做**上下 padding，内容一路画到屏幕边（含状态栏、手势条区域）。
-- 只有**滚动容器**加避让 padding 且 `clipToPadding = false`：滚动途中内容从悬浮层下方穿过，滚到最末才停在悬浮层外侧。
-- 避让值由组件**实测**悬浮层在屏幕上的位置得出，不是常量；手势 / 三键 / 分屏 / 折叠屏自动正确。
-- 新增页面**不要手写** `paddingTop` / `paddingBottom` 避让：`GroupPagerFragment` 已通过 Fragment 生命周期回调统一套用。
-
-**底部（`FloatingNavInset`）**
-
-- 值 = `页面底边 - 导航顶边 + 10dp`。
-- 导航底边距由 `MainActivity#applyNavWindowInsets` 按 `navigationBars` 动态设置（手势 26dp 下限 / 三键 = 6dp + 系统栏）。
-
-**顶部（`FloatingHeaderInset`）—— 上实下虚**
-
-- 顶栏分两段：`headerStatusBg`（状态栏，**纯色 100% 不透明**）+ 渐变区 `bg_header_fade`（标题行 + tab，从实到虚）。
-- 渐变三段：`lc_canvas` → `lc_canvas_fade_mid`（约 70%）→ `lc_canvas_fade`（0%）。
-  终点必须用与 `lc_canvas` **同色**的透明值，不能用 `@android:color/transparent`（透明黑会让浅色主题拖出灰边）。
-- 状态栏整段全实是为了保证状态栏图标在任何内容滚过时都可读；标题行与 tab 才开始透出内容。
-- 避让值 = `headerBar 底边 - 页面顶边 + 10dp`（含渐变区），第一张卡片停在完全透明处，静止时不发虚。
-- 顶栏高度变化（状态栏高度、标题行换行）由 `MainActivity` 的 `OnLayoutChangeListener` 触发全页重算。
-
-**顶部 tab 的归属（重要）**
-
-- 组内 tab 已上提到 `MainActivity` 的悬浮顶栏（`activity_main` 的 `headerTabStrip`），
-  由 `GroupPagerAdapter.groupAt()` + `GroupTabHost` 接口与各 `GroupPagerFragment` 通信。
-- **不能**把 tab 放回 `fragment_group_pager.xml` 占位：那样它会被悬浮顶栏整个盖住（历史踩坑）。
+| 底部导航 | 高 60dp + 上下 10dp + 导航栏 inset；图标 24dp；文字 caption 12sp |
+| 顶部 tab | 高 43dp、innerPad 3dp |
 
 ---
 
 ## 6. 交互物理感
 
-### 6.1 弹簧规格（`SpringSpec`）
+### 6.1 弹簧规格（`LcSpring`，参数对齐旧 `SpringSpec`）
 
-| 名称 | 用途 |
-|---|---|
-| `SNAPPY` | 轻切换（不回弹） |
-| `BOUNCY` | 默认切换（轻微过冲） |
-| `PRESS` | 按压 |
+| 名称 | 参数（stiffness / dampingRatio） | 用途 |
+|---|---|---|
+| `Snappy` | 900 / 0.82 | 弹层展开回收、分段滑块 |
+| `Bouncy` | 520 / 0.62 | 开关滑动、按钮回弹 |
+| `Gentle` | 300 / 0.90 | 淡入、位移微调 |
+| `Press` | 1400 / 0.70 | 按钮按压收缩 |
+| `Tab` | 300 / 0.74 | 顶部胶囊 tab 滑块（约 3% 过冲） |
 
 ### 6.2 触摸交互契约
 
 | 场景 | 行为 |
 |---|---|
-| 弹窗点面板内 | **不关闭**（`panel.isClickable = true` 防穿透） |
-| 弹窗点遮罩空白 | 关闭（`scrim.setOnClickListener`） |
-| 弹窗按住标题下拉 | 跟手 + 松手归位 / 关闭 |
-| 导航拖拽 | 滑块跟手（磁性吸附 <0.18 格）+ 大胶囊 6dp 跟随 + 回中弹簧 |
-| 按钮按压 | `scale(0.965)` → `BOUNCY` 回弹 |
-| 开关 | 点击切换 + **水平拖拽**；垂直方向让回父容器滚动 |
-
-**红线**：
-- 自定义 View 一旦消费 `DOWN`，必须自己处理「垂直方向让位」（`requestDisallowInterceptTouchEvent`），否则整页滑不动。
-- 位移/形变用 **View 属性**（`translationX`），不要 `canvas.translate`（会被裁剪）。
-- 切换 tab / 弹窗时**不得改变 ViewPager 的 currentItem**（单向数据流）。
+| 按钮按压 | `lcPressScale`：按下 0.965（PRESS）→ 抬起 1.0（BOUNCY） |
+| 弹层点面板内 | 不关闭（面板 `clickable` 消费点击） |
+| 弹层点遮罩空白 | 关闭（可取消时） |
+| 弹层按住顶部 120dp 下拉 | 跟手 + 向上 0.35 阻尼 + 松手按速度/位移决定关闭或弹簧归位 |
+| 顶部胶囊 tab | 水平拖动跟手（磁性吸附 <0.18 格）+ 松手按速度跨项 + `Tab` 弹簧归位；垂直滑动让父容器滚动 |
+| 开关 / 滑块 | 水平拖拽；垂直方向超 slop 不消费事件，让父容器滚动 |
+| 底部液态玻璃导航 | 原版 `LiquidBottomTabs`：拖动跟手、果冻拉伸、弹簧吸附、选中胶囊放大镜折射 |
+| 列表拖拽排序（功能排序） | 长按拖动，跨半项高度即换位（状态列表按 id key） |
 
 ### 6.3 主题切换动画
 
-- **形态**：`setDefaultNightMode` 重建 Activity 后，新界面从点击的按钮位置圆形展开
-  （`ViewAnimationUtils.createCircularReveal`，420ms，`fast_out_slow_in`）。
-  展开的是**真实新界面**，所以能看到内容。
-- **单向**：不做反向收回。`themeSwitching` 标记挡住重建前的连点，**播完才能再点**。
-- **实现**：起点由 `ThemeManager.rememberRevealOrigin()` 记录 → `toggle()` 重建 →
-  `BaseActivity` 在 `doOnPreDraw` 里播放；`decor` 先置 `INVISIBLE`，并有 600ms 兜底恢复可见。
-- **禁止**：纯色遮罩（圆内看不到新界面，观感像色块）、
-  反射替换 `LayoutInflater.mFactory2` 做运行时换肤（不崩溃但会让顶栏按钮**彻底失去触摸**）。
+- `BaseActivity`：`setDefaultNightMode` 重建后，新界面从按钮位置圆形展开（420ms，`fast_out_slow_in`），单向不收回。
+- Compose 点击处理：`LcAppRoot` 通过 `LayoutCoordinates.localToWindow` + decor 屏幕位置计算按钮中心，调用 `ThemeManager.rememberRevealOrigin(x, y)` 后 `MainActivity.requestThemeToggle()`（`themeSwitching` 防重入，`onResume` 复位）。
+- 禁止纯色遮罩、禁止反射替换 `LayoutInflater.mFactory2`。
 
 ---
 
 ## 7. 弹窗体系
 
-### 7.1 三种弹窗
+### 7.1 统一入口 `LocalLcUi.current`（`LcUiState`）
 
-| 组件 | 用途 | 入口 API |
+| 能力 | API | 形态 |
 |---|---|---|
-| `LcAlert` | 文本 / 自定义 / 单选 | `show()` / `showCustom()` / `showSingleChoice()` |
-| `SpringSheet` | 长内容 / 输入框 | 通过 `LcAlert.showCustom` 调用 |
-| `LcToast` | 轻提示 | `LcToast.show(context, msg)` |
+| 文本弹窗 | `ui.alert(title, message, positive, negative, onPositive, onNegative, cancelable, dismissOnPositive)` | 底部弹簧面板：标题(20sp) + 可滚动正文（≤55% 屏高）+ 左次右主按钮 |
+| 参数选择 | `ui.picker(title, options, selectedIndex, onPick)` | 标题(16sp) + 可滚动选项列表（16dp 圆角，选中蓝软底蓝字，≤55% 屏高） |
+| 单选列表 | `ui.singleChoice(title, items, selectedIndex, onSelect)` | 标题(20sp) + 单选圆点行 54dp |
+| 输入弹窗 | `ui.input(title, initialText, hint, positive, negative, errorMessage, validate, onConfirm)` | 校验不通过时内联报错不关闭 |
+| 处理完成 | `ui.result(title, fileName, filePath, closeLabel, actions)` | 2×2 操作网格 + 关闭 |
+| 富内容弹层 | `ui.showSheet { ... }` / `ui.dismissSheet()` | 帮助 / 关于 / 捐赠 / 开源许可 |
+| 轻提示 | `ui.toast(message, iconRes)` | 底部胶囊（导航上方 108dp），2 秒自动消失 |
+| FFmpeg 日志 | `LocalLcFfmpegLog.current.show(...)` + 根层 `LcFfmpegLogHost` | 切 tab 不中断任务与日志显示 |
 
 ### 7.2 规则
 
-- **禁止**使用 `AlertDialog` / `Toast.makeText`（系统弹窗不跟随主题、不支持物理交互）。
-- 弹窗挂 `window.decorView`（不是 `android.R.id.content`）。
-- 关闭后必须 `removeView`（否则堆叠导致假死）。
-- 长文本用 `ScrollView` 包裹 + 限高（45~55% 屏高）。
-- 输入框场景用 `dismissOnPositive = false` + `setOnPositiveClick` 拦截。
-
-```kotlin
-// ✅ 标准用法
-LcAlert.show(
-    context = this,
-    title = "...",
-    message = "...",
-    positive = "确定",
-    negative = "取消",
-    onPositive = { ... }
-)
-```
+- **禁止**使用 `AlertDialog` / `Toast.makeText` / `Dialog` 等系统弹窗。
+- 同一类弹层同一时刻只保留一个（新请求顶替旧弹层，`key(spec.id)` 重建）。
+- 弹层挂在根 Box 最上层（覆盖状态栏 / 导航栏），不走 `Window`。
+- 退出时先动画再 `onHidden` 清理状态；`LcSheetFrame` 消费面板内点击，避免穿透关闭。
+- 长内容内部 `verticalScroll` 并限高，避免面板撑满屏。
 
 ---
 
 ## 8. 中文文案
 
-- 全部 UI 文案用简体中文。
-- 单位加空格：`12.5 Mbps`、`1200 MB`、`4K`。
-- 软件名统一 StreamClip（不加引号）。
+- 全部 UI 文案用简体中文；Compose 一律 `stringResource(R.string.*)` / `context.getString(...)`。
+- `checkI18n` 守卫：中英 `strings.xml` 键集合一致；Kotlin 文件字符串字面量禁中文（注释除外，白名单仅 `LogCollector.kt`）。
+- 单位加空格：`12.5 Mbps`、`1200 MB`、`4K`；软件名统一 StreamClip。
 - 避免营销话术（"秒杀"、"逆天"）。
 
 ---
 
 ## 9. 同步上游代码时的检查清单
 
-> 完整的同步流程（文件分级 A/B/C/D、路径原样清单、取上游方式、已知踩坑）见 [UPSTREAM_SYNC_GUIDE.md](UPSTREAM_SYNC_GUIDE.md)。
-> 本节只列**视觉契约**层面的核对项。
+> 同步流程与文件分级见 [UPSTREAM_SYNC_GUIDE.md](UPSTREAM_SYNC_GUIDE.md)。
 
-同步外部仓库 / 拉取新功能时，**逐项核对**：
-
-- [ ] 字号是否属于 {24, 18, 16, 12}？（发现 13/15/17/20 → 改到最近档）
-- [ ] 颜色是否走 `lc_*` Token？（写死 → 改 Token）
-- [ ] 弹窗是否用 `LcAlert`/`SpringSheet`？（`AlertDialog`/`Toast` → 替换）
-- [ ] 圆角是否走 `LcTokens`？
-- [ ] 自定义 View 是否有 `lc*` attrs？（硬编码尺寸 → 提为属性）
-- [ ] 系统栏适配是否符合 5.2 表？（导航随键盘 → 修）
+- [ ] 颜色是否走 `LcTheme.colors`（`@color/lc_*`）？（`Color(0x...)` → 拦截）
+- [ ] 字号是否走 `LcTheme.typography`（只允许 24/20/18/16/12）？（`.sp` 数字字面量 → 拦截）
+- [ ] 弹窗 / Toast 是否走 `LocalLcUi` / `LcFfmpegLog`？（`AlertDialog`/`Toast` → 替换）
+- [ ] 圆角是否走 `LcTheme.shapes` / `lcShape`？
+- [ ] 中文文案是否走 `stringResource` + 补齐 `values-en`？
+- [ ] 按钮是否走 `LcPrimaryButton/LcSecondaryButton/LcGhostButton`（按压弹簧）？
+- [ ] 系统栏 / 底部避让是否符合第 5 节？（内容裁视口 → 修）
 - [ ] 是否引入了第二字重字体？（→ 删除）
-- [ ] 中文文案是否符合第 8 节？
-- [ ] 交互是否是"弹簧 + 水波纹"？（`PressEffect`/`EnterEffect` → 用 `LcButtonBase`）
-- [ ] 触摸是否有垂直让位（第 6.2 节红线）？
+- [ ] 状态是否放在 `ui/state/*State` 由 `LcScreenStates` 保活，避免切 tab 丢失？
 
 ---
 
@@ -295,13 +266,19 @@ LcAlert.show(
 
 | 坑 | 教训 |
 |---|---|
-| canvas 平移滑块被裁 | **位移类效果用 View 属性**，canvas.translate 会被 bounds 裁剪 |
-| ScrollView 子 View 崩溃 | **换父容器必须换 LayoutParams 类型** |
-| 批量改字号误伤 | **按语义分类核对**：标题 L2、值 L5、徽标 L5 |
-| ProGuard 整包 keep | **不要 `-keep class androidx.** { *; }`**，R8 自带 consumer rules |
-| 弹窗关闭只设 GONE | **必须 removeView**，否则堆叠假死 |
-| 切主题 ViewPager 跳项 | **禁止改动 currentItem**，单向数据流 |
-| 开关双触发 toggle | View clickable 时不要手动 `performClick()` |
+| 弹层返回键失效 | Compose 弹层没有独立 Window，必须 `BackHandler` 拦截返回关闭而非退出页面 |
+| 弹层面板点空白穿透关闭 | 面板必须消费点击（`clickable` 无涟漪）防止事件落到遮罩 |
+| 滚动页视口被裁 | `LcScreenScroll` 先 `verticalScroll` 后 `padding`；主界面内容不做底部 padding 压缩 |
+| 底部导航被键盘顶起 | 导航避让只看 `navigationBars`，不要用 `ime`；`LcSheetFrame` 才取 `max(bars, ime)` |
+| 弹层首帧闪现 | 初始 `frac=1f`（面板在屏幕外），进入动画从 1→0；高度未知时用屏高兜底 |
+| Restricted suspending 报错 | `awaitEachGesture` 内不能直接 `suspend` 调 `Animatable.snapTo/stop`，用 `scope.launch {}` |
+| 开关双触发 | Compose 控件由外部 `checked` 状态单向驱动，手势内只在抬起/松手时回调一次 |
+| 切 tab 状态丢失 | 页面状态放 `ui/state` 并 `remember` 在 `LcAppRoot`；页面通过 `remember` 组合重建后从状态类恢复 |
+| 切 tab 时协程被取消 | 长任务用状态类里的 `scope`（不要用 `rememberCoroutineScope`），状态类在根 dispose 时统一 cancel |
+| 硬编码中文 | 一律走资源；`checkI18n` 会中断构建 |
+| ProGuard 整包 keep | 不要 `-keep class androidx.** { *; }`，Compose 自带 consumer rules |
+| 主题切换按钮无响应 | `ThemeManager.isDark` 读传入 Context 配置；重建前 `themeSwitching` 防连点，`onResume` 复位 |
+| 底部导航实时采样发黑 | 根背景必须先 `drawRect(page)` 再 `drawContent()` 注册到 `layerBackdrop` |
 
 ---
 
@@ -309,11 +286,16 @@ LcAlert.show(
 
 | 内容 | 路径 |
 |---|---|
-| 颜色 Token | `res/values/colors.xml` + `res/values-night/colors.xml` |
-| 字体样式 | `res/values/themes.xml`（`Text.Lc.*`） |
-| 圆角常量 | `ui/squircle/SquircleExt.kt`（`LcTokens`） |
-| 弹窗 | `ui/LcAlert.kt` / `ui/spring/SpringSheet.kt` / `ui/LcToast.kt` |
-| 按钮 | `ui/widget/LcButton.kt` |
-| 导航 | `ui/widget/LcCapsuleNav.kt` |
-| 系统栏 | `BaseActivity.kt` |
-| 设计预览 | `ui-preview.html` |
+| 颜色 Token | `app/src/main/res/values/colors.xml` + `values-night/colors.xml` |
+| 字号 Token | `app/src/main/res/values/dimens.xml` |
+| Compose 主题（颜色/字体/形状） | `ui/theme/LcTheme.kt` |
+| 弹簧规格 | `ui/theme/LcSpring.kt` |
+| 液态玻璃导航 | `ui/glass/LcGlassTabBar.kt` + `com/kyant/backdrop/**` |
+| 通用组件 | `ui/components/**` |
+| 主界面根 | `ui/app/LcAppRoot.kt` / `LcTopBar.kt` / `LcScreenLayout.kt` |
+| 独立页外壳 | `ui/app/LcStandaloneScaffold.kt` |
+| 功能页 | `ui/screens/**`（video / audio / command / metadata / settings / log / audioeditor） |
+| 页面状态 | `ui/state/**`（`LcScreenStates` 保活 + SessionStore 草稿） |
+| 系统栏 / 主题揭示 | `BaseActivity.kt` / `util/ThemeManager.kt` |
+| 构建守卫 | `app/build.gradle.kts`（`checkI18n` / `checkTypography` / `checkColors`） |
+| 旧设计文档/迁移方案 | `COMPOSE_MIGRATION_PLAN.md` |

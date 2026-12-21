@@ -9,7 +9,6 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import androidx.core.content.FileProvider
 import com.pisces312.streamclip.R
-import com.pisces312.streamclip.ui.LcToast
 import java.io.File
 
 /**
@@ -48,25 +47,26 @@ object FileOpener {
     /**
      * 定位文件所在目录并给出用户可理解的反馈。
      *
+     * @param notify 面向用户的提示回调（由调用方转成 Compose Toast）
      * @return true 表示已成功唤起
      */
-    fun reveal(context: Context, filePath: String?): Boolean {
+    fun reveal(context: Context, filePath: String?, notify: ((String) -> Unit)? = null): Boolean {
         if (filePath.isNullOrBlank()) return false
         val file = File(filePath)
         return when (revealInFileManager(context, file)) {
             RevealResult.OPENED -> true
             RevealResult.MISSING -> {
-                LcToast.show(context, context.getString(R.string.location_missing))
+                notify?.invoke(context.getString(R.string.location_missing))
                 false
             }
             RevealResult.PRIVATE_DIR -> {
                 copyPath(context, file.absolutePath)
-                LcToast.show(context, context.getString(R.string.location_private_dir))
+                notify?.invoke(context.getString(R.string.location_private_dir))
                 false
             }
             RevealResult.NO_HANDLER -> {
                 copyPath(context, file.absolutePath)
-                LcToast.show(context, context.getString(R.string.location_failed))
+                notify?.invoke(context.getString(R.string.location_failed))
                 false
             }
         }

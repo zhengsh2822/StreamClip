@@ -541,4 +541,5 @@
     <string name="scale_3_0">缩小 3.0×</string>
     <string name="opt_none">无</string>
     <string name="rot_keep">保持不变</string>
+    <string name="common_back">返回</string>
 </resources>

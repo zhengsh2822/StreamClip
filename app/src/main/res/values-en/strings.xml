@@ -543,4 +543,5 @@
     <string name="scale_3_0">Shrink 3.0×</string>
     <string name="opt_none">None</string>
     <string name="rot_keep">Keep unchanged</string>
+    <string name="common_back">Back</string>
 </resources>

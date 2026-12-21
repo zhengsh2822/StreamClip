@@ -1,19 +1,18 @@
 package com.pisces312.streamclip
 
 import android.content.Context
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.View
-import android.view.ViewAnimationUtils
+import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.doOnPreDraw
 import com.pisces312.streamclip.util.LocaleHelper
 import com.pisces312.streamclip.util.ThemeManager
-import kotlin.math.hypot
-import kotlin.math.max
 
 /**
  * 所有 Activity 的基类。
@@ -48,50 +47,28 @@ abstract class BaseActivity : AppCompatActivity() {
         ThemeManager.apply(this)
         super.onCreate(savedInstanceState)
         applyImmersiveSystemBars()
-        playThemeRevealIfNeeded()
-    }
-
-    /**
-     * 主题切换后的圆形揭示（单向，不支持反向）。
-     *
-     * `setDefaultNightMode` 会重建 Activity，动画无法跨重建播放，
-     * 所以改成「重建完成后，新界面从上次点击的按钮位置圆形展开」：
-     * 展开的是真实新界面，因此能看到内容。
-     *
-     * 起点由 [ThemeManager.rememberRevealOrigin] 记录；没有记录时直接返回，普通启动不受影响。
-     */
-    private fun playThemeRevealIfNeeded() {
-        val origin = ThemeManager.consumeRevealOrigin() ?: return
-        val decor = window.decorView
-        decor.visibility = View.INVISIBLE
-
-        // 兜底：万一 preDraw 没来（极端时序），不能让界面一直不可见
-        decor.postDelayed({ decor.visibility = View.VISIBLE }, 600)
-
-        decor.doOnPreDraw {
-            val location = IntArray(2)
-            decor.getLocationOnScreen(location)
-            val cx = (origin.x - location[0]).toInt()
-            val cy = (origin.y - location[1]).toInt()
-            val radius = hypot(
-                max(cx, decor.width - cx).toFloat(),
-                max(cy, decor.height - cy).toFloat()
-            )
-
-            decor.visibility = View.VISIBLE
-            ViewAnimationUtils.createCircularReveal(decor, cx, cy, 0f, radius).apply {
-                duration = 420L
-                interpolator = android.view.animation.AnimationUtils.loadInterpolator(
-                    this@BaseActivity, android.R.interpolator.fast_out_slow_in
-                )
-            }.start()
-        }
+        // 主题切换的圆形揭示已改为 Compose 根层实现（LcThemeReveal）：
+        // View 级 createCircularReveal 作用在 decorView 上与 Compose 渲染层叠加会花屏，
+        // 并且 decor 先隐后显会拖慢系统栏图标切换。
     }
 
     private fun applyImmersiveSystemBars() {
         // 真正的 Edge-to-edge：内容绘制到系统栏背后
         // （金标联盟规范：Android 15+ 用 enableEdgeToEdge；低版本由该 API 向后兼容）
         WindowCompat.enableEdgeToEdge(window)
+        // 显式保证状态栏 / 导航栏（小白条）透明且不加对比度遮罩，
+        // 主题圆形揭示才能整屏延伸到系统栏后方
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
 
         val content: View = findViewById(android.R.id.content)
         // 让窗口背景铺满系统栏区域：小白条透明浮在晨雾底上，不再出现白色/灰色割裂条
@@ -120,8 +97,11 @@ abstract class BaseActivity : AppCompatActivity() {
             insets
         }
 
-        // 系统栏图标颜色跟随深浅色：浅色主题用深色图标，深色主题用浅色图标
-        val dark = ThemeManager.isDark(this)
+        // 系统栏图标颜色跟随深浅色：浅色主题用深色图标，深色主题用浅色图标。
+        // 主题切换圆形揭示期间先沿用旧主题明暗（圆外是旧底色，避免图标与底色撞色），
+        // 揭示结束后由 LcThemeReveal 切回新主题明暗。
+        val oldDark = ThemeManager.pendingRevealOldDark()
+        val dark = oldDark ?: ThemeManager.isDark(this)
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.isAppearanceLightStatusBars = !dark
         controller.isAppearanceLightNavigationBars = !dark

@@ -2,6 +2,8 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // 签名密码不入库：优先读 local.properties（已被 .gitignore 排除），
@@ -78,19 +80,34 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
-    }
-
     buildFeatures {
-        viewBinding = true
         buildConfig = true
+        compose = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
 dependencies {
+    // Jetpack Compose（与 BandPilot / qinglong_app_Android 已验证版本组合一致）
+    val composeVersion = "1.8.3"
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.compose.ui:ui:$composeVersion")
+    implementation("androidx.compose.ui:ui-graphics:$composeVersion")
+    implementation("androidx.compose.ui:ui-tooling-preview:$composeVersion")
+    implementation("androidx.compose.foundation:foundation:$composeVersion")
+    implementation("androidx.compose.animation:animation:$composeVersion")
+    implementation("androidx.compose.material3:material3:1.3.2")
+    implementation("androidx.compose.material:material-icons-extended:1.7.8")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("androidx.core:core-ktx:1.18.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
@@ -238,6 +255,8 @@ val checkTypography = tasks.register("checkTypography") {
             }
 
         val codeSize = Regex("textSize\\s*=\\s*\\d|setTextSize\\([^)]*\\d+(\\.\\d+)?f")
+        // Compose：禁止 fontSize = 18.sp 这类数字字号字面量，必须走 LcTheme.typography.*（Token 读取 @dimen/text_*）
+        val composeSize = Regex("fontSize\\s*=\\s*\\d+(\\.\\d+)?\\.sp")
         srcDir.walkTopDown()
             .filter { it.isFile && it.name.endsWith(".kt") }
             .forEach { f ->
@@ -246,6 +265,9 @@ val checkTypography = tasks.register("checkTypography") {
                     val code = line.substringBefore("//")
                     if (codeSize.containsMatchIn(code)) {
                         errors += "[代码数字字号] ${f.name}:${index + 1} ${code.trim().take(60)}"
+                    }
+                    if (composeSize.containsMatchIn(code)) {
+                        errors += "[Compose数字字号] ${f.name}:${index + 1} ${code.trim().take(60)}"
                     }
                 }
             }
@@ -260,3 +282,41 @@ val checkTypography = tasks.register("checkTypography") {
 }
 
 tasks.named("preBuild") { dependsOn(checkTypography) }
+
+// ===================== 配色守卫（Compose） =====================
+//
+// 颜色唯一来源是 res/values/colors.xml + values-night/colors.xml 的 lc_* Token。
+// 规则：Compose 代码禁止 `Color(0x...)` 字面量，必须走 `LcTheme.colors.*`。
+// 白名单：com/kyant/ 为原样拷入的 AndroidLiquidGlass 底座（第三方原版源码，不动）。
+
+val checkColors = tasks.register("checkColors") {
+    group = "verification"
+    description = "校验 Compose 代码不写死颜色字面量，统一走 LcTheme.colors"
+
+    val srcDir = layout.projectDirectory.dir("src/main/java").asFile
+    inputs.dir(srcDir)
+    doLast {
+        val errors = mutableListOf<String>()
+        val colorLiteral = Regex("Color\\(\\s*0x")
+        srcDir.walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".kt") }
+            .filter { !it.invariantSeparatorsPath.contains("/com/kyant/") }
+            .forEach { f ->
+                val body = f.readText().replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+                body.lines().forEachIndexed { index, line ->
+                    val code = line.substringBefore("//")
+                    if (colorLiteral.containsMatchIn(code)) {
+                        errors += "[颜色硬编码] ${f.name}:${index + 1} ${code.trim().take(60)}"
+                    }
+                }
+            }
+        if (errors.isNotEmpty()) {
+            throw GradleException(
+                "配色校验失败（${errors.size} 处），请改用 LcTheme.colors.*（@color/lc_*）：\n" +
+                    errors.joinToString("\n")
+            )
+        }
+    }
+}
+
+tasks.named("preBuild") { dependsOn(checkColors) }

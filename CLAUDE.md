@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-StreamClip（轻剪辑）— Android 视频处理工具，基于 FFmpeg 实现视频裁剪、音频提取、视频合并、视频压缩、自定义 FFmpeg 命令等功能。单模块 Kotlin 项目，版本 1.3.1。
+StreamClip（轻剪辑）— Android 视频处理工具，基于 FFmpeg 实现视频裁剪、音频提取、视频合并、视频压缩、自定义 FFmpeg 命令等功能。单模块 Kotlin 项目，**全量 Jetpack Compose UI**（对齐 BandPilot 的 theme / components / screens 架构 + 液态玻璃底部导航），版本 2.3.1（versionCode 16）。
 
 ## Build & Run
 
@@ -22,69 +22,85 @@ StreamClip（轻剪辑）— Android 视频处理工具，基于 FFmpeg 实现�
 ./build.sh debug
 ```
 
-**Signing** is configured externally via `build.sh` (not in Gradle). Keystore: `D:\nili\my-git-projects\my-backup\backup-settings\my-android-release.keystore`, alias `pisces312`, password via `KEY_STORE_PASSWORD` env var.
+**Signing** is configured externally via `build.sh` (not in Gradle). Keystore: `D:\nili\my-git-projects\my-backup\backup-settings\my-android-release.keystore`, alias `pisces312`, password via `KEY_STORE_PASSWORD` env var. 本地发布构建读取 `local.properties` 的 `STREAMCLIP_STORE_PASSWORD` + `keystore/streamclip-release.keystore`。
 
 **No test infrastructure exists** — no JUnit, no Espresso, no test directories.
 
 ## Architecture
 
-**Single Activity + Fragment** architecture with ViewPager2 for tab navigation (6 tabs). No MVVM — fragments manage state directly using coroutines (`lifecycleScope`).
+**单 Activity + Compose 根布局**，无 Fragment、无 ViewPager、无 XML 布局（旧 View 体系已在 Compose 迁移中全部移除）。业务层（service / audio / videocompressor / util / model）保持原样。
 
 ### Key Layers
 
-- **Activity**: `MainActivity` (launcher, 6-tab ViewPager2), `LogActivity` (log viewer), `BatchTaskActivity` (batch task list)
-- **Fragment** (6 tabs): `TrimSimpleFragment`, `Trim2Fragment`, `MergeFragment`, `ExtractFragment`, `CompressFragment`, `CustomCommandFragment`
-- **Service**: `FFmpegService` (singleton, core FFmpeg wrapper), `BatchTaskService` (foreground service, batch processing), `TaskQueueManager` (singleton, thread-safe queue with StateFlow)
-- **Adapter**: `MainPagerAdapter`, `VideoListAdapter`, `BatchVideoListAdapter`, `BatchTaskAdapter`, `FfmpegLogAdapter`
-- **Model**: `TaskType`, `TaskStatus`, `TaskConfig`, `CompressConfig`, `BatchTaskItem`, `VideoInfo`
-- **Utility**: `FileUtils` (URI-to-path with multiple fallbacks), `SettingsManager` (SharedPreferences), `LogCollector` (memory + file logging), `LocaleHelper` (i18n), `CrashHandler`
+- **Activity**：`MainActivity`（`setContent { LcTheme { LcAppRoot(activity, uiState) } }`，只做权限检查 / 崩溃日志提示 / 主题切换防重入）、`SettingsActivity`、`LogActivity`、`BatchTaskActivity`、`TabOrderActivity`、`AudioEditorActivity`、`TrimActivity` / `CompressActivity` / `ExtractActivity` / `MetadataActivity`（外部「用 xx 打开」入口，均复用 `LcStandaloneScaffold`）
+- **`ui/theme`**：`LcTheme.kt`（`LcColors` 映射 `@color/lc_*`、`LcTypography` 读 `@dimen/text_*`、`LcShapes` G2 连续圆角）；`LcSpring.kt`（弹簧预设）
+- **`ui/glass`**：`LcGlassTabBar.kt`（底部液态玻璃导航，接入 BandPilot 拷入的 `com.kyant.backdrop` 原版 `LiquidBottomTabs`）
+- **`ui/components`**：通用 Compose 组件（`LcButton` / `LcContainers` / `LcSwitch` / `LcSegmented` / `LcParamRow` / `LcCapsuleTabs` / `LcSheet` / `LcUiHost` / `FfmpegLogSheet` / `LcInput` / `LcSlider` / `LcTrimSeekBar`）
+- **`ui/app`**：`LcAppRoot.kt`（根 Box：layerBackdrop 内容层 + 顶栏 + 顶部胶囊 tab + 底部玻璃导航 + 弹层宿主）、`LcTopBar.kt`、`LcScreenLayout.kt`（`LcPagePadding` 实测避让 / `LcScreenScroll`）、`LcStandaloneScaffold.kt`、`LcScreens.kt`（tabId → Screen 分发）
+- **`ui/screens`**：按模块拆分（`video/` Trim/Merge/Compress/NativeCompress、`audio/` Extract/AudioCompress/AudioEditorEntry、`command/` CustomCommand、`metadata/` Metadata、`settings/` Settings/InfoDialogs、`log/` Log/BatchTask/TabOrder、`audioeditor/` AudioEditorScreen）
+- **`ui/state`**：每页状态类（`CompressState` 等，含持久化 `scope`、SessionStore 草稿、业务逻辑）；`LcScreenStates` 在 `LcAppRoot` 中 `remember` 保活，切 tab 不丢素材与参数（等价旧 ViewPager offscreen 常驻）
+- **`com/kyant/backdrop`**：BandPilot / AndroidLiquidGlass 原版源码（36 文件，勿改）
+- **Service**：`FFmpegService`（singleton，核心 FFmpeg 封装）、`BatchTaskService`（前台服务）、`TaskQueueManager`（StateFlow 任务队列）
+- **Model**：`TaskType`、`TaskStatus`、`TaskConfig`、`CompressConfig`、`BatchTaskItem`、`MediaInfo`、`ModuleGroup`（4 大类 / 组内 tab）
+- **Utility**：`FileUtils`、`FileOpener`、`SettingsManager`、`SessionStore`、`LogCollector`、`CrashHandler`、`LocaleHelper`、`ThemeManager`（主题切换 + 圆形揭示起点）
 
 ### FFmpeg Integration
 
-FFmpeg via **ffmpeg-kit 6.0** (local AAR at `app/libs/`). All operations use `FFmpegKit.executeAsync()` with Kotlin coroutines (`suspendCancellableCoroutine`). Probe via `FFprobeKit.execute()`.
+FFmpeg via **ffmpeg-kit-next 9.0.2**（local AAR at `app/libs/ffmpeg-kit-next-9.0.2-arm64.aar` + smart-exception-java 0.2.1）。All operations use `FFmpegKit.executeAsync()` with Kotlin coroutines（`suspendCancellableCoroutine`）。Probe via `FFprobeKit.execute()`。日志弹层由根层 `LcFfmpegLogHost` 承载，切 tab 不中断。
 
 Patterns:
 - Trim: `-c copy` (lossless)
 - Merge: concat demuxer
 - Extract Audio: `-c:a copy` (lossless)
-- Compress: configurable encoder (HW/SW), bitrate/CRF, scale
+- Compress: configurable encoder (HW/SW), bitrate/CRF, scale, rotation（`Mp4RotationUtils`）, 色彩/相机元数据移植（`Mp4MetadataUtils`）
 - Custom Command: user-provided arguments
 
 ### File Picking
 
-Uses SAF (Storage Access Framework) via `ActivityResultContracts`. `FileUtils` handles URI-to-path with fallbacks (external storage, MediaStore, cache copy).
+Uses SAF via Compose `rememberLauncherForActivityResult(ActivityResultContracts.*)`（`OpenDocument` / `StartActivityForResult` / `GetContent` / `OpenDocumentTree`）。`FileUtils` 负责 URI → 路径（直读 / 缓存复制）。
 
-## Localization
+### Localization
 
-- Default: Chinese (simplified)
-- English: `app/src/main/res/values-en/strings.xml`
-- Language switching via `LocaleHelper` with `AppCompatDelegate.setApplicationLocales()` (Android 13+) or `createConfigurationContext()` (older)
+- 默认：简体中文；英文：`app/src/main/res/values-en/strings.xml`
+- Compose 文案一律 `stringResource(R.string.*)` / `context.getString(...)`
+- 语言切换：`LocaleHelper` + `AppCompatDelegate.setApplicationLocales()` / `createConfigurationContext()`，设置页切换后 `recreate()`
 
 ## Build Configuration
 
-- AGP 8.9.1, Kotlin 2.1.0
-- compileSdk 36, targetSdk 36, minSdk 26
-- Java/Kotlin target: JVM 17
-- View Binding enabled, Data Binding disabled
+- AGP 9.5.1 + Kotlin Gradle Plugin 2.4.21 + Compose 编译器插件 2.4.21（`android.builtInKotlin=false` / `android.newDsl=false`）
+- Compose BOM 对齐版本：`androidx.compose.*` 1.8.3、`material3` 1.3.2、`material-icons-extended` 1.7.8、`activity-compose` 1.13.0、`lifecycle-*-compose` 2.10.0、`coroutines-android` 1.10.2
+- compileSdk 36, targetSdk 36, minSdk 26；Java/Kotlin target JVM 17
+- `buildFeatures { compose = true; buildConfig = true }`（**viewBinding 已移除**，无 XML layout）
 - Core library desugaring enabled
-- arm64 only (no x86, no armeabi-v7a)
+- arm64 only
+- 签名：`keystore/streamclip-release.keystore`，密码来自 `local.properties` 的 `STREAMCLIP_STORE_PASSWORD`
+
+### Gradle 构建守卫（preBuild 依赖）
+
+- `checkI18n`：中英 `strings.xml` 键集合必须一致；`java/**/*.kt` 字符串字面量禁止中文（白名单 `LogCollector.kt`；注释已剥离）
+- `checkTypography`：禁止布局数字字号 + Kotlin `textSize = 数字` / `setTextSize(...数字f)` + Compose `fontSize = N.sp` 字面量；必须走 `LcTheme.typography.*`
+- `checkColors`：禁止 `Color(0x...)` 字面量（排除 `com/kyant/`）；必须走 `LcTheme.colors.*`
 
 ## Key Dependencies
 
 | Dependency | Purpose |
 |---|---|
-| FFmpeg-kit 6.0 (local AAR) | FFmpeg execution |
-| ExoPlayer (Media3 1.6.1) | Video preview in trim fragments |
-| Material Design 3 | UI components |
-| smart-exception (local JAR) | Exception tracking |
+| FFmpeg-kit-next 9.0.2 (local AAR) | FFmpeg execution |
+| Jetpack Compose（ui/foundation/animation/material3） | 全部界面 |
+| `com.kyant.backdrop`（BandPilot 源码拷入） | 底部液态玻璃导航 |
+| Media3 ExoPlayer 1.6.1 | 视频预览（TrimScreen AndroidView PlayerView） |
+| Legacy `audio/WaveformView.kt`（AndroidView 包装） | 音频编辑器波形与选区手势 |
+| DocumentFile 1.0.1 / isoparser / smart-exception | 文件与封装依赖 |
+| Material Design 3（View 仅用于 Theme.StreamClip 兜底） | — |
 
 ## Coding Conventions
 
-- Single `object` singletons for services and managers (FFmpegService, TaskQueueManager, etc.)
-- Coroutines for all async work — no RxJava
-- View Binding — no Data Binding
-- No MVVM — fragments manage state directly
-- Kotlin DSL for Gradle (`build.gradle.kts`)
+- 服务/管理器用 Kotlin `object` 单例
+- 协程处理异步（状态类持有 `SupervisorJob() + Dispatchers.Main.immediate` 的 `scope`，根销毁时统一 cancel）
+- 无 MVVM 框架：`@Stable` 状态类 + `mutableStateOf` / `mutableStateListOf`，由 `LcScreenStates` 保活
+- 单 Activity 内的页面切换：`LcGroupContent` 按 `tabId` 分发；滚动页统一 `LcScreenScroll` + `LocalLcPagePadding`
+- 图标：优先复用 `res/drawable/ic_*`（`LcIcon` / `painterResource`），顶栏操作可用 Material Icons（`LcVectorIconButton`）
+- 所有可复用 UI/交互先查 `ui/components` 是否已有，禁止重复造轮子
 
 ## Known Issues
 
@@ -93,16 +109,16 @@ Uses SAF (Storage Access Framework) via `ActivityResultContracts`. `FileUtils` h
 **现象**：部分视频的 MOV 容器 nclx box 与 HEVC bitstream VUI 中的色彩信息不一致（如 nclx=BT.601 但 VUI=BT.709）。
 
 **当前做法**（上游 v2.3.0 起）：
-- `FFmpegService.probeMediaInfo()` 读 ffprobe 的 `color_primaries` / `color_transfer` / **`color_space`**
-  （旧代码写成 `colorspace`，该行恒为空 —— 已修正）。
-- 压缩命令**不再**写 `-color_primaries` / `-color_trc` / `-colorspace` / `-color_range tv`：
-  前两个是输入侧选项、`-colorspace` 只写矩阵会让容器与码流各说一半、`-color_range tv` 对全范围源是空操作。
-- 容器 `colr` 标签改由压缩完成后的 `Mp4MetadataUtils.copyColorTag()` 把源文件原样移植进输出，
-  厂商 `moov/meta`（mdta 相机/镜头键）由 `copyCameraMetadata()` 移植。
+- `FFmpegService.probeMediaInfo()` 读 ffprobe 的 `color_primaries` / `color_transfer` / **`color_space`**（旧代码写成 `colorspace` 已修正）。
+- 压缩命令**不再**写 `-color_primaries` / `-color_trc` / `-colorspace` / `-color_range tv`。
+- 容器 `colr` 标签改由压缩完成后 `Mp4MetadataUtils.copyColorTag()` 把源文件原样移植进输出，厂商 `moov/meta`（mdta 相机/镜头键）由 `copyCameraMetadata()` 移植。
 
 **相关文件**：
-- `FFmpegService.kt` — `probeMediaInfo()`（含内嵌封面 `attached_pic` 识别）
-- `CompressConfig.kt` — `toFFmpegCommand()`（已移除色彩参数）
-- `Mp4MetadataUtils.kt` — `copyColorTag()` / `copyCameraMetadata()` / `readMdtaTags()`
-- `MetadataService.kt` — `removeCover()` 等
+- `service/FFmpegService.kt` — `probeMediaInfo()`（含内嵌封面 `attached_pic` 识别）
+- `model/CompressConfig.kt` — `toFFmpegCommand()`（已移除色彩参数）
+- `util/Mp4MetadataUtils.kt` — `copyColorTag()` / `copyCameraMetadata()` / `readMdtaTags()`
 
+### UI 迁移说明
+
+- 设计细则见 [UI_DESIGN_SPEC.md](UI_DESIGN_SPEC.md)，迁移方案见 [COMPOSE_MIGRATION_PLAN.md](COMPOSE_MIGRATION_PLAN.md)，同步上游见 [UPSTREAM_SYNC_GUIDE.md](UPSTREAM_SYNC_GUIDE.md)。
+- 遗留 `ui/squircle/SquircleExt.kt` 中 View 扩展仅作 `SquirclePath` / `LcTokens` 载体保留（Compose `LcSquircleShape` 复用同一算法）。
