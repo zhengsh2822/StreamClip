@@ -75,6 +75,11 @@ class LcFfmpegLogState {
         addLog(line.text)
     }
 
+    /** 压缩重试（如 nv12 / 软编降级）时刷新弹层展示的命令。 */
+    fun updateCommand(command: String) {
+        session?.takeIf { it.open }?.updateCommand(command)
+    }
+
     fun updateProgress(progress: FFmpegService.Progress) {
         session?.takeIf { it.open }?.updateProgress(progress.percent, progress.outputSizeBytes)
     }
@@ -95,10 +100,11 @@ class LcFfmpegLogState {
 @Stable
 internal class LcLogSession(
     val id: Int,
-    val command: String,
+    command: String,
     @StringRes val titleRes: Int,
     val totalTimeMs: Long,
 ) {
+    var command by mutableStateOf(command)
     var open by mutableStateOf(true)
     var logs by mutableStateOf("")
     var percent by mutableIntStateOf(-1)
@@ -113,6 +119,10 @@ internal class LcLogSession(
     fun addLog(text: String) {
         builder.append(text).append('\n')
         logs = builder.toString()
+    }
+
+    fun updateCommand(command: String) {
+        this.command = command
     }
 
     fun updateProgress(p: Int, size: Long) {

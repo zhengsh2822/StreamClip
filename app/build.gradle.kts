@@ -28,8 +28,8 @@ android {
         applicationId = "com.zhengsh2822.streamclip"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "2.4.0"
+        versionCode = 19
+        versionName = "2.4.1"
     }
 
     signingConfigs {
@@ -84,6 +84,13 @@ android {
         buildConfig = true
         compose = true
     }
+
+    testOptions {
+        // Mp4RotationUtils 等日志走 LogCollector（android.util.Log），host JVM 单测需默认返回值；
+        // AGP 9.5 的 Compose Preview 任务要求单测包含 Android 资源
+        unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 kotlin {
@@ -136,6 +143,10 @@ dependencies {
     // VideoCompressor native dependencies
     implementation(files("libs/isoparser-1.0.6.jar"))
     implementation(files("libs/aspectjrt-1.7.3.jar"))
+
+    // Host JVM 单测（对齐上游 v2.4.1）
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20260814")
 }
 
 // ===================== i18n 守卫 =====================

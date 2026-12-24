@@ -28,9 +28,13 @@ import com.pisces312.streamclip.util.Mp4MetadataUtils
 import com.pisces312.streamclip.util.Mp4RotationUtils
 import com.pisces312.streamclip.util.SessionStore
 import com.pisces312.streamclip.util.SettingsManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,6 +55,7 @@ class CompressState {
     var videoPath by mutableStateOf<String?>(null)
     var singleFileName by mutableStateOf<String?>(null)
     var originalVideoInfo by mutableStateOf<MediaInfo?>(null)
+    private var originalVideoProbe: Deferred<MediaInfo?>? = null
     var originalInfoText by mutableStateOf<String?>(null)
     var outputInfoText by mutableStateOf<String?>(null)
     var lastOutputPath by mutableStateOf<String?>(null)
@@ -179,15 +184,18 @@ class CompressState {
     fun applySelectedPath(ctx: Context, path: String) {
         videoPath = path
         outputInfoText = null
+        originalVideoInfo = null
+        originalInfoText = null
         sourceFileTimes = FileUtils.readFileTimes(path)
         singleFileName = File(path).name
+        val probe = scope.async(Dispatchers.IO) { FFmpegService.probeMediaInfo(path) }
+        originalVideoProbe = probe
         scope.launch {
-            val info = withContext(Dispatchers.IO) { FFmpegService.probeMediaInfo(path) }
-            if (info != null) {
-                originalVideoInfo = info
-                originalInfoText = buildVideoInfoText(ctx, info)
-                updateResolutionOptions(ctx, info)
-            }
+            val info = probe.await()
+            if (originalVideoProbe !== probe || info == null) return@launch
+            originalVideoInfo = info
+            originalInfoText = buildVideoInfoText(ctx, info)
+            updateResolutionOptions(ctx, info)
         }
     }
 
@@ -216,6 +224,8 @@ class CompressState {
     fun onMultipleSelected(ctx: Context, uris: List<Uri>) {
         if (uris.isEmpty()) return
         videoPath = null
+        originalVideoProbe?.cancel()
+        originalVideoProbe = null
         originalVideoInfo = null
         originalInfoText = null
         outputInfoText = null
@@ -389,111 +399,147 @@ class CompressState {
         progressPercent = 0
         progressMessage = ctx.getString(R.string.compressing)
         val activity = ctx.findActivity()
-        if (SettingsManager.isKeepScreenOn(ctx)) {
-            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
+        val keepScreenOn = SettingsManager.isKeepScreenOn(ctx)
+        if (keepScreenOn) activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val colorArgs = originalVideoInfo?.let {
-            Triple(it.colorSpace, it.colorPrimaries, it.colorTransfer)
-        } ?: Triple("", "", "")
-        val sourceW = originalVideoInfo?.displayWidth ?: 1920
-        val sourceH = originalVideoInfo?.displayHeight ?: 1080
-        logState.show(config.toFFmpegCommand(path, outPath, sourceW, sourceH, colorArgs.first, colorArgs.second, colorArgs.third))
-        logState.onCancel = { FFmpegService.cancelCurrentSession() }
+        val probe = originalVideoProbe
+        val inputFileTimes = sourceFileTimes
+        val initialSource = originalVideoInfo?.takeIf { it.path == path }
+        val initialCommand = initialSource?.video?.let { config.toFFmpegCommand(path, outPath, it) } ?: ""
+        logState.show(initialCommand)
 
-        scope.launch {
-            val totalTimeMs = originalVideoInfo?.durationMs ?: -1L
-
-            suspend fun runCompress(cfg: CompressConfig): FFmpegService.Result {
-                val cmd = cfg.toFFmpegCommand(
-                    path, outPath, sourceW, sourceH,
-                    colorArgs.first, colorArgs.second, colorArgs.third,
-                )
-                LogCollector.d("Compress", "Command: $cmd")
-                return FFmpegService.executeCommand(
-                    command = cmd,
-                    outputPath = outPath,
-                    totalTimeMs = totalTimeMs,
-                    onProgress = { progress ->
-                        scope.launch {
-                            progressPercent = progress.percent
-                            progressMessage = "${progress.percent}%"
-                            logState.updateProgress(progress)
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            var success = false
+            var acceptingUpdates = true
+            try {
+                val sourceInfo = probe?.await()
+                    ?: withContext(Dispatchers.IO) { FFmpegService.probeMediaInfo(path) }
+                if (sourceInfo != null && originalVideoProbe === probe) {
+                    originalVideoInfo = sourceInfo
+                    originalInfoText = buildVideoInfoText(ctx, sourceInfo)
+                    updateResolutionOptions(ctx, sourceInfo)
+                }
+                val totalTimeMs = sourceInfo?.durationMs ?: -1L
+                val onProgress: (FFmpegService.Progress) -> Unit = { progress ->
+                    scope.launch {
+                        if (!acceptingUpdates) return@launch
+                        progressPercent = progress.percent.coerceAtLeast(0)
+                        progressMessage = if (progress.percent >= 0) {
+                            "${progress.percent}%"
+                        } else {
+                            ctx.getString(R.string.compressing)
                         }
-                    },
-                    onLog = { line ->
-                        scope.launch { logState.addLog(line) }
-                    },
-                )
-            }
-
-            var usedConfig = config
-            var result = runCompress(usedConfig)
-
-            if (!result.success && usedConfig.isHardware &&
-                CompressConfig.isHardwareEncoderFailure(result.error)
-            ) {
-                LogCollector.w("Compress", "Hardware encoder unavailable, falling back to software: ${result.error}")
-                logState.addLog(ctx.getString(R.string.compress_fallback_sw))
-                usedConfig = usedConfig.softwareFallback
-                result = runCompress(usedConfig)
-            }
-
-            showProgress = false
-            progressPercent = 100
-            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            logState.updateProgress(
-                FFmpegService.Progress(
-                    percent = 100,
-                    processedTimeMs = totalTimeMs.coerceAtLeast(0),
-                    totalTimeMs = totalTimeMs,
-                    outputSizeBytes = File(outPath).length(),
-                )
-            )
-            logState.onComplete(result.success)
-
-            if (result.success) {
-                if (config.rotation >= 0) {
-                    val rotationApplied = Mp4RotationUtils.setRotation(outPath, config.rotation)
-                    if (!rotationApplied) {
-                        LogCollector.w("Compress", "Failed to apply rotation ${config.rotation}°")
+                        logState.updateProgress(progress)
                     }
                 }
-                try {
-                    val colorCopied = Mp4MetadataUtils.copyColorTag(path, outPath)
-                    if (!colorCopied) {
-                        LogCollector.w("Compress", "Failed to preserve colour tags")
-                    }
-                    val metaCopied = Mp4MetadataUtils.copyCameraMetadata(path, outPath)
-                    if (!metaCopied) {
-                        LogCollector.w("Compress", "Failed to preserve camera metadata")
-                    }
-                } catch (e: Throwable) {
-                    LogCollector.w("Compress", "Metadata transplant failed: ${e.message}")
+                val onLog: (FFmpegService.LogLine) -> Unit = { line ->
+                    scope.launch { if (acceptingUpdates) logState.addLog(line) }
                 }
-                lastOutputPath = outPath
-                val outFileName = outPath.substring(outPath.lastIndexOf('/') + 1)
-                FileUtils.scanFile(ctx, File(outPath))
-                val shootingDate = originalVideoInfo?.creationTime.orEmpty()
-                if (shootingDate.isNotEmpty()) {
-                    FileUtils.applyShootingDate(outPath, shootingDate)
+                val onCommand: (String) -> Unit = { cmd ->
+                    LogCollector.d("Compress", "Command: $cmd")
+                    logState.updateCommand(cmd)
+                }
+
+                var finalResult = FFmpegService.executeCompression(
+                    config = config,
+                    inputPath = path,
+                    outputPath = outPath,
+                    source = sourceInfo,
+                    retryOtherErrors = false,
+                    onCommand = onCommand,
+                    onProgress = onProgress,
+                    onLog = onLog
+                )
+                // 本地白名单例外：硬件编码不可用时自动降级软件编码重试一次
+                if (!finalResult.success && !finalResult.isCancelled && config.isHardware &&
+                    CompressConfig.isHardwareEncoderFailure(finalResult.error)
+                ) {
+                    LogCollector.w(
+                        "Compress",
+                        "Hardware encoder unavailable, falling back to software: ${finalResult.error}"
+                    )
+                    logState.addLog(ctx.getString(R.string.compress_fallback_sw))
+                    finalResult = FFmpegService.executeCompression(
+                        config = config.softwareFallback,
+                        inputPath = path,
+                        outputPath = outPath,
+                        source = sourceInfo,
+                        retryOtherErrors = false,
+                        onCommand = onCommand,
+                        onProgress = onProgress,
+                        onLog = onLog
+                    )
+                }
+
+                success = finalResult.success
+                if (success) {
+                    logState.updateProgress(
+                        FFmpegService.Progress(
+                            percent = 100,
+                            processedTimeMs = totalTimeMs.coerceAtLeast(0),
+                            totalTimeMs = totalTimeMs,
+                            outputSizeBytes = File(outPath).length(),
+                        )
+                    )
+                    if (config.rotation >= 0) {
+                        val rotationApplied = Mp4RotationUtils.setRotation(outPath, config.rotation)
+                        if (!rotationApplied) {
+                            LogCollector.w("Compress", "Failed to apply rotation ${config.rotation}°")
+                        }
+                    } else {
+                        Mp4RotationUtils.copyRotation(path, outPath)
+                    }
+                    if (config.copyMetadata) {
+                        try {
+                            val colorCopied = Mp4MetadataUtils.copyColorTag(path, outPath)
+                            if (!colorCopied) {
+                                LogCollector.w("Compress", "Failed to preserve colour tags")
+                            }
+                            val metaCopied = Mp4MetadataUtils.copyCameraMetadata(path, outPath)
+                            if (!metaCopied) {
+                                LogCollector.w("Compress", "Failed to preserve camera metadata")
+                            }
+                        } catch (e: Throwable) {
+                            LogCollector.w("Compress", "Metadata transplant failed: ${e.message}")
+                        }
+                    }
+                    lastOutputPath = outPath
+                    val outFileName = outPath.substring(outPath.lastIndexOf('/') + 1)
+                    FileUtils.scanFile(ctx, File(outPath))
+                    val shootingDate = sourceInfo?.creationTime.orEmpty()
+                    if (shootingDate.isNotEmpty()) {
+                        FileUtils.applyShootingDate(outPath, shootingDate)
+                    } else {
+                        inputFileTimes?.let { (creation, modified) ->
+                            FileUtils.applyFileTimes(outPath, creation, modified)
+                        }
+                    }
+                    scope.launch {
+                        val outputInfo = withContext(Dispatchers.IO) { FFmpegService.probeMediaInfo(outPath) }
+                        if (outputInfo != null) {
+                            outputInfoText = buildVideoInfoText(ctx, outputInfo)
+                        }
+                    }
+                    ui.toast(ctx.getString(R.string.compress_complete, outFileName))
+                } else if (finalResult.isCancelled) {
+                    logState.addLog(ctx.getString(R.string.cancelled))
                 } else {
-                    sourceFileTimes?.let { (creation, modified) ->
-                        FileUtils.applyFileTimes(outPath, creation, modified)
-                    }
+                    ui.toast(ctx.getString(R.string.compress_failed, finalResult.error))
                 }
-                scope.launch {
-                    val outputInfo = withContext(Dispatchers.IO) { FFmpegService.probeMediaInfo(outPath) }
-                    if (outputInfo != null) {
-                        outputInfoText = buildVideoInfoText(ctx, outputInfo)
-                    }
-                }
-                ui.toast(ctx.getString(R.string.compress_complete, outFileName))
-            } else {
-                ui.toast(ctx.getString(R.string.compress_failed, result.error))
+            } catch (e: CancellationException) {
+                logState.addLog(ctx.getString(R.string.cancelled))
+                throw e
+            } finally {
+                acceptingUpdates = false
+                showProgress = false
+                progressPercent = 100
+                if (keepScreenOn) activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                logState.onComplete(success)
+                isCompressing = false
             }
-            isCompressing = false
         }
+        logState.onCancel = { job.cancel() }
+        job.start()
     }
 
     fun buildVideoInfoText(ctx: Context, info: MediaInfo): String {

@@ -1,5 +1,10 @@
 package com.pisces312.streamclip.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,12 +15,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.dp
 import com.pisces312.streamclip.ui.theme.LcTheme
 import com.pisces312.streamclip.ui.theme.lcShape
@@ -72,13 +80,30 @@ fun LcInput(
     )
 }
 
-/** 横向细进度条（晴空蓝 / 云絮灰轨道，对应 Material 水平 ProgressBar 的轻量版）。 */
+/**
+ * 横向细进度条（晴空蓝 / 云絮灰轨道，对应 Material 水平 ProgressBar 的轻量版）。
+ *
+ * @param indeterminate 总时长未知时显示循环滑块（对齐 Material indeterminate 进度条）
+ */
 @Composable
 fun LcProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
+    indeterminate: Boolean = false,
 ) {
     val colors = LcTheme.colors
+    val slide = if (indeterminate) {
+        val transition = rememberInfiniteTransition(label = "lcProgress")
+        val x by transition.animateFloat(
+            initialValue = -0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
+            label = "lcProgressSlide",
+        )
+        x
+    } else {
+        0f
+    }
     Canvas(modifier = modifier.fillMaxWidth().height(4.dp)) {
         val r = size.height / 2f
         drawRoundRect(
@@ -86,13 +111,25 @@ fun LcProgressBar(
             size = size,
             cornerRadius = CornerRadius(r, r),
         )
-        val w = size.width * progress.coerceIn(0f, 1f)
-        if (w > 0f) {
-            drawRoundRect(
-                color = colors.blue,
-                size = Size(w.coerceAtLeast(size.height), size.height),
-                cornerRadius = CornerRadius(r, r),
-            )
+        if (indeterminate) {
+            val segW = size.width * 0.35f
+            clipRect {
+                drawRoundRect(
+                    color = colors.blue,
+                    topLeft = Offset(size.width * slide, 0f),
+                    size = Size(segW, size.height),
+                    cornerRadius = CornerRadius(r, r),
+                )
+            }
+        } else {
+            val w = size.width * progress.coerceIn(0f, 1f)
+            if (w > 0f) {
+                drawRoundRect(
+                    color = colors.blue,
+                    size = Size(w.coerceAtLeast(size.height), size.height),
+                    cornerRadius = CornerRadius(r, r),
+                )
+            }
         }
     }
 }

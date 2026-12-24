@@ -107,7 +107,7 @@ Color(0xFF0F172A)
 | `LcPrimaryButton` | 主 CTA | 蓝→天蓝渐变、G2 16dp、按压 0.965 弹簧回弹（`lcPressScale`）、每页最多 1 个 |
 | `LcSecondaryButton` | 次按钮 | 卡片底 + 1px 描边、可按需传 `contentColor`（如蓝色） |
 | `LcGhostButton` | 轻量文字按钮 | 蓝软底 8dp 圆角、12sp |
-| `LcIconButton` / `LcVectorIconButton` | 圆形图标按钮 | 顶栏主题/设置、日志页操作 |
+| `LcIconButton` / `LcVectorIconButton` | 圆形图标按钮 | 顶栏主题/任务队列/设置、日志页操作 |
 | `LcCard` / `LcInset` / `LcDropZone` | 容器 | 阴影+G2 圆角；导入卡虚线描边 |
 | `LcChip` / `LcBadge` | 值胶囊 / 状态徽章 | 恒 12sp；徽章四语义 Tone |
 | `LcDivider` | 1px 分割线 | `colors.divider` |

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-StreamClip（轻剪辑）— Android 视频处理工具，基于 FFmpeg 实现视频裁剪、音频提取、视频合并、视频压缩、自定义 FFmpeg 命令等功能。单模块 Kotlin 项目，**全量 Jetpack Compose UI**（对齐 BandPilot 的 theme / components / screens 架构 + 液态玻璃底部导航），版本 2.3.1（versionCode 16）。
+StreamClip（轻剪辑）— Android 视频处理工具，基于 FFmpeg 实现视频裁剪、音频提取、视频合并、视频压缩、自定义 FFmpeg 命令等功能。单模块 Kotlin 项目，**全量 Jetpack Compose UI**（对齐 BandPilot 的 theme / components / screens 架构 + 液态玻璃底部导航），版本 2.4.1（versionCode 19，已同步上游 v2.4.1 的非 UI 修复与功能）。
 
 ## Build & Run
 
@@ -52,7 +52,7 @@ Patterns:
 - Trim: `-c copy` (lossless)
 - Merge: concat demuxer
 - Extract Audio: `-c:a copy` (lossless)
-- Compress: configurable encoder (HW/SW), bitrate/CRF, scale, rotation（`Mp4RotationUtils`）, 色彩/相机元数据移植（`Mp4MetadataUtils`）
+- Compress: 单任务与批量统一走 `FFmpegService.executeCompression()`（临时文件 + 原子替换；8-bit 4:2:0 硬编先 `yuv420p`，MediaCodec configure 失败自动重试 `nv12`；其余输入 `-pix_fmt +源格式` 防静默降级；按视频流序号 `-map` 并保留全部音轨），保留本地「硬编不可用自动降级软编」；rotation（`Mp4RotationUtils`）、色彩/相机元数据移植（`Mp4MetadataUtils`）
 - Custom Command: user-provided arguments
 
 ### File Picking

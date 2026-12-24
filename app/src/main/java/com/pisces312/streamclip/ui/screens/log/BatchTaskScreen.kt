@@ -32,6 +32,7 @@ import com.pisces312.streamclip.R
 import com.pisces312.streamclip.model.BatchTaskItem
 import com.pisces312.streamclip.model.TaskStatus
 import com.pisces312.streamclip.service.TaskQueueManager
+import com.pisces312.streamclip.util.FileUtils
 import com.pisces312.streamclip.ui.app.LocalLcPagePadding
 import com.pisces312.streamclip.ui.components.LcCard
 import com.pisces312.streamclip.ui.components.LcIcon
@@ -122,7 +123,19 @@ private fun BatchTaskRow(task: BatchTaskItem) {
     }
     val statusText = when (task.status) {
         TaskStatus.PENDING -> stringResource(R.string.task_status_pending)
-        TaskStatus.RUNNING -> stringResource(R.string.task_status_running, task.progress)
+        TaskStatus.RUNNING -> buildString {
+            append(
+                if (task.progress >= 0) {
+                    stringResource(R.string.task_status_running, task.progress)
+                } else {
+                    stringResource(R.string.batch_processing)
+                }
+            )
+            task.estimatedRemainingMs?.let {
+                append(" · ")
+                append(stringResource(R.string.batch_eta, FileUtils.formatDuration(it + 999)))
+            }
+        }
         TaskStatus.PAUSED -> stringResource(R.string.task_status_paused)
         TaskStatus.COMPLETED -> stringResource(R.string.task_status_completed)
         TaskStatus.FAILED -> stringResource(
@@ -161,7 +174,8 @@ private fun BatchTaskRow(task: BatchTaskItem) {
                 )
                 if (task.status == TaskStatus.RUNNING || task.status == TaskStatus.PENDING) {
                     LcProgressBar(
-                        progress = task.progress / 100f,
+                        progress = task.progress.coerceAtLeast(0) / 100f,
+                        indeterminate = task.status == TaskStatus.RUNNING && task.progress < 0,
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }

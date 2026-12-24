@@ -7,13 +7,18 @@ import android.os.IBinder
 import androidx.core.content.ContextCompat
 import com.pisces312.streamclip.R
 import com.pisces312.streamclip.model.BatchTaskItem
-import com.pisces312.streamclip.model.TaskConfig
+import com.pisces312.streamclip.model.CompressConfig
+import com.pisces312.streamclip.model.MediaInfo
 import com.pisces312.streamclip.model.TaskResult
 import com.pisces312.streamclip.model.TaskStatus
 import com.pisces312.streamclip.model.TaskType
+import com.pisces312.streamclip.util.FileUtils
 import com.pisces312.streamclip.util.LogCollector
+import com.pisces312.streamclip.util.Mp4MetadataUtils
+import com.pisces312.streamclip.util.Mp4RotationUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -21,6 +26,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 class BatchTaskService : Service() {
@@ -129,14 +135,10 @@ class BatchTaskService : Service() {
             while (isRunning && TaskQueueManager.hasPending()) {
                 val task = TaskQueueManager.next() ?: break
 
-                notificationManager.updateProgress(
-                    currentTask = task,
-                    completedCount = TaskQueueManager.completedCount,
-                    totalCount = TaskQueueManager.totalCount
-                )
+                notificationManager.updateProgress(task, TaskQueueManager.getSummary())
 
                 // Launch task in a separate coroutine for cancellation support
-                val taskJob = serviceScope.launch {
+                val taskJob = serviceScope.launch(start = CoroutineStart.LAZY) {
                     val result = executeTaskWithRetry(task)
 
                     when {
@@ -148,6 +150,11 @@ class BatchTaskService : Service() {
 
                 // Store the job for individual cancellation
                 runningTaskJobs[task.id] = taskJob
+                if (TaskQueueManager.taskFlow.value.any { it.id == task.id && it.status == TaskStatus.CANCELLED }) {
+                    taskJob.cancel()
+                } else {
+                    taskJob.start()
+                }
 
                 // Wait for task to complete
                 taskJob.join()
@@ -166,149 +173,119 @@ class BatchTaskService : Service() {
         }
     }
 
-    private suspend fun executeTaskWithRetry(
-        task: BatchTaskItem,
-        maxRetries: Int = 1
-    ): TaskResult {
-        var lastError: TaskResult? = null
-        repeat(maxRetries + 1) { attempt ->
-            val result = executeTask(task)
-            if (result.success || result.isCancelled) return result
-            lastError = result
-            if (attempt < maxRetries) delay(1000L * (attempt + 1))
-        }
-        return lastError!!
+    private suspend fun executeTaskWithRetry(task: BatchTaskItem): TaskResult {
+        val result = executeTask(task)
+        if (task.config.taskType == TaskType.COMPRESS || result.success || result.isCancelled) return result
+        delay(1000L)
+        return executeTask(task)
     }
 
     private suspend fun executeTask(task: BatchTaskItem): TaskResult {
+        val isCompression = task.config.taskType == TaskType.COMPRESS
         return try {
-            var probedInfo: com.pisces312.streamclip.model.MediaInfo? = null
-            val command = when (task.config.taskType) {
-                TaskType.COMPRESS -> {
-                    val (cmd, info) = buildCompressCommand(task)
-                    probedInfo = info
-                    cmd
+            val info = FFmpegService.probeMediaInfo(task.inputPath)
+            val sourceFileTimes = FileUtils.readFileTimes(task.inputPath)
+            val onProgress: (FFmpegService.Progress) -> Unit = { progress ->
+                TaskQueueManager.updateProgress(task.id, progress.percent, progress.estimatedRemainingMs)?.let {
+                    notificationManager.updateProgress(it, TaskQueueManager.getSummary())
                 }
-                TaskType.EXTRACT_AUDIO -> buildExtractCommand(task)
-                TaskType.CUSTOM_COMMAND -> task.config.customCommand ?: return TaskResult(success = false, error = "Custom command is null", isCancelled = false)
             }
 
-            val totalTimeMs = probedInfo?.durationMs ?: FFmpegService.probeMediaInfo(task.inputPath)?.durationMs ?: -1L
-            val sourceFileTimes = com.pisces312.streamclip.util.FileUtils.readFileTimes(task.inputPath)
-
-            FFmpegService.executeCommand(
-                command = command,
-                outputPath = task.outputPath,
-                totalTimeMs = totalTimeMs,
-                onProgress = { progress ->
-                    TaskQueueManager.updateProgress(task.id, progress.percent)
-                    notificationManager.updateProgress(
-                        currentTask = task.copy(progress = progress.percent),
-                        completedCount = TaskQueueManager.completedCount,
-                        totalCount = TaskQueueManager.totalCount
-                    )
-                },
-                onLog = { }
-            ).let { initial ->
-                var result = initial
-                // 硬件编码不可用 → 降级软编重试一次（上游 issue #6）。
-                // 部分机型 MediaCodec 只接受 nv12 输入，命令里虽已加 -pix_fmt nv12，
-                // 但厂商实现差异不止一种，识别出硬编能力问题就换软编，避免整批任务失败。
-                if (!result.success && task.config.taskType == TaskType.COMPRESS) {
-                    val cfg = task.config.compressConfig
-                    if (cfg.isHardware &&
-                        com.pisces312.streamclip.model.CompressConfig.isHardwareEncoderFailure(result.error)
-                    ) {
-                        LogCollector.w("BatchTaskService", "Hardware encoder unavailable, falling back to software: ${task.inputPath}")
-                        val fbCmd = cfg.softwareFallback.toFFmpegCommand(
-                            task.inputPath, task.outputPath,
-                            probedInfo?.displayWidth ?: 1920,
-                            probedInfo?.displayHeight ?: 1080,
-                            probedInfo?.colorSpace ?: "",
-                            probedInfo?.colorPrimaries ?: "",
-                            probedInfo?.colorTransfer ?: ""
-                        )
-                        result = FFmpegService.executeCommand(
-                            command = fbCmd,
-                            outputPath = task.outputPath,
-                            totalTimeMs = totalTimeMs,
-                            onProgress = { progress ->
-                                TaskQueueManager.updateProgress(task.id, progress.percent)
-                                notificationManager.updateProgress(
-                                    currentTask = task.copy(progress = progress.percent),
-                                    completedCount = TaskQueueManager.completedCount,
-                                    totalCount = TaskQueueManager.totalCount
-                                )
-                            },
-                            onLog = { }
-                        )
-                    }
-                }
-                if (result.success) {
-                    // 上游 v2.2.2 / v2.3.0 修复：
-                    // 1) 仅 COMPRESS 任务执行 tkhd 手术（音频/自定义命令的输出不是视频）
-                    // 2) rotation == -1（保持不变）时显式 copyRotation，因为 ffmpeg 8.1 丢弃 display matrix
-                    // 3) 元数据移植（colr + meta），解决 issue #5 机型丢失
-                    if (task.type == com.pisces312.streamclip.model.TaskType.COMPRESS) {
-                        if (task.config.compressConfig.rotation >= 0) {
-                            com.pisces312.streamclip.util.Mp4RotationUtils.setRotation(
-                                task.outputPath, task.config.compressConfig.rotation
-                            )
-                        } else {
-                            com.pisces312.streamclip.util.Mp4RotationUtils.copyRotation(
-                                task.inputPath, task.outputPath
-                            )
-                        }
-                        try {
-                            com.pisces312.streamclip.util.Mp4MetadataUtils.copyColorTag(task.inputPath, task.outputPath)
-                            com.pisces312.streamclip.util.Mp4MetadataUtils.copyCameraMetadata(task.inputPath, task.outputPath)
-                        } catch (e: Throwable) {
-                            // 元数据移植失败不影响主流程
-                        }
-                    }
-
-                    // Apply rotation by modifying MP4 tkhd display matrix (ffmpeg 6.0 can't do this via CLI)
-                    if (task.config.compressConfig.rotation >= 0) {
-                    }
-                    com.pisces312.streamclip.util.FileUtils.scanFile(
-                        this,
-                        java.io.File(task.outputPath)
-                    )
-                    val shootingDate = probedInfo?.creationTime.orEmpty()
-                    if (shootingDate.isNotEmpty()) {
-                        com.pisces312.streamclip.util.FileUtils.applyShootingDate(task.outputPath, shootingDate)
-                    } else {
-                        sourceFileTimes?.let { (creation, modified) ->
-                            com.pisces312.streamclip.util.FileUtils.applyFileTimes(task.outputPath, creation, modified)
-                        }
-                    }
+            val result = if (isCompression) {
+                executeCompressionTask(task, info, onProgress)
+            } else {
+                val command = if (task.config.taskType == TaskType.EXTRACT_AUDIO) {
+                    buildExtractCommand(task)
                 } else {
-                    cleanupOnFailure(task.outputPath)
+                    task.config.customCommand
+                        ?: return TaskResult(success = false, error = "Custom command is null", isCancelled = false)
                 }
-                TaskResult(
-                    success = result.success,
-                    error = result.error,
-                    isCancelled = false
-                )
+                FFmpegService.executeCommand(command, task.outputPath, info?.durationMs ?: -1L, onProgress)
             }
+
+            if (result.success) {
+                // Apply rotation by modifying MP4 tkhd display matrix (ffmpeg 6.0 can't do this via CLI)
+                // rotation >= 0: explicit user choice — overwrite tkhd.
+                // rotation == -1 ("保持不变"): FFmpeg 8.1 drops the display matrix on transcode
+                // (only -c copy propagates it), so copy the source rotation explicitly.
+                // Only COMPRESS produces a video output; running tkhd surgery on
+                // EXTRACT_AUDIO (.m4a) or arbitrary CUSTOM_COMMAND outputs is dead logic.
+                if (task.type == TaskType.COMPRESS) {
+                    val cfg = task.config.compressConfig
+                    if (cfg.rotation >= 0) {
+                        Mp4RotationUtils.setRotation(task.outputPath, cfg.rotation)
+                    } else {
+                        Mp4RotationUtils.copyRotation(task.inputPath, task.outputPath)
+                    }
+                    // Vendor camera/lens keys (mdta) cannot be expressed by the mov muxer's
+                    // fixed 4cc whitelist — transplant the source `meta` box afterwards.
+                    // The `colr` box is likewise rewritten from the bitstream, so copy it too.
+                    if (cfg.copyMetadata) {
+                        Mp4MetadataUtils.copyColorTag(task.inputPath, task.outputPath)
+                        Mp4MetadataUtils.copyCameraMetadata(task.inputPath, task.outputPath)
+                    }
+                }
+                FileUtils.scanFile(this, File(task.outputPath))
+                val shootingDate = info?.creationTime.orEmpty()
+                if (shootingDate.isNotEmpty()) {
+                    FileUtils.applyShootingDate(task.outputPath, shootingDate)
+                } else {
+                    sourceFileTimes?.let { (creation, modified) ->
+                        FileUtils.applyFileTimes(task.outputPath, creation, modified)
+                    }
+                }
+            } else if (!isCompression) {
+                cleanupOnFailure(task.outputPath)
+            }
+            TaskResult(
+                success = result.success,
+                error = result.error,
+                isCancelled = result.isCancelled
+            )
         } catch (e: CancellationException) {
-            cleanupOnFailure(task.outputPath)
+            if (!isCompression) cleanupOnFailure(task.outputPath)
             TaskResult(success = false, error = null, isCancelled = true)
         } catch (e: Exception) {
-            cleanupOnFailure(task.outputPath)
+            if (!isCompression) cleanupOnFailure(task.outputPath)
             TaskResult(success = false, error = e.message, isCancelled = false)
         }
     }
 
-    private fun buildCompressCommand(task: BatchTaskItem): Pair<String, com.pisces312.streamclip.model.MediaInfo?> {
-        val info = FFmpegService.probeMediaInfo(task.inputPath)
-        val sourceW = info?.displayWidth ?: 1920
-        val sourceH = info?.displayHeight ?: 1080
-        val command = task.config.compressConfig.toFFmpegCommand(
-            task.inputPath, task.outputPath, sourceW, sourceH,
-            info?.colorSpace ?: "", info?.colorPrimaries ?: "", info?.colorTransfer ?: ""
+    /**
+     * 批量压缩执行：上游 v2.4.1 的 executeCompression（nv12 重试 / 批量其它错误重试一次），
+     * 并保留本地白名单例外 —— 硬件编码不可用时自动降级软件编码重试一次。
+     */
+    private suspend fun executeCompressionTask(
+        task: BatchTaskItem,
+        info: MediaInfo?,
+        onProgress: (FFmpegService.Progress) -> Unit
+    ): FFmpegService.Result {
+        val cfg = task.config.compressConfig
+        val initial = FFmpegService.executeCompression(
+            config = cfg,
+            inputPath = task.inputPath,
+            outputPath = task.outputPath,
+            source = info,
+            retryOtherErrors = true,
+            onProgress = onProgress
         )
-        return Pair(command, info)
+        if (!initial.success && !initial.isCancelled && cfg.isHardware &&
+            CompressConfig.isHardwareEncoderFailure(initial.error)
+        ) {
+            LogCollector.w(
+                "BatchTaskService",
+                "Hardware encoder unavailable, falling back to software: ${task.inputPath}"
+            )
+            return FFmpegService.executeCompression(
+                config = cfg.softwareFallback,
+                inputPath = task.inputPath,
+                outputPath = task.outputPath,
+                source = info,
+                retryOtherErrors = true,
+                onProgress = onProgress
+            )
+        }
+        return initial
     }
 
     private fun buildExtractCommand(task: BatchTaskItem): String {
@@ -317,7 +294,7 @@ class BatchTaskService : Service() {
 
     private fun cleanupOnFailure(outputPath: String) {
         try {
-            java.io.File(outputPath).delete()
+            File(outputPath).delete()
         } catch (e: Exception) {
             LogCollector.w("BatchTaskService", "Failed to cleanup: $outputPath")
         }
@@ -334,7 +311,7 @@ class BatchTaskService : Service() {
         val taskId = intent.getStringExtra("task_id") ?: return
         TaskQueueManager.markCancelled(taskId)
 
-        // Cancel the running coroutine if it exists
+        // Cancel the running coroutine and its own FFmpeg session.
         runningTaskJobs[taskId]?.cancel()
         runningTaskJobs.remove(taskId)
     }

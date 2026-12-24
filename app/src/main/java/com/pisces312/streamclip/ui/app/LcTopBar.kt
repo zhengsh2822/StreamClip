@@ -68,6 +68,7 @@ fun LcTopBar(
     onTabSelect: (Int) -> Unit,
     dark: Boolean,
     onToggleTheme: (LayoutCoordinates) -> Unit,
+    onOpenTaskQueue: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -128,6 +129,12 @@ fun LcTopBar(
                     contentDescription = stringResource(R.string.theme_toggle),
                     onClick = { themeCoordinates?.let(onToggleTheme) },
                     modifier = Modifier.onGloballyPositioned { themeCoordinates = it },
+                )
+                Spacer(Modifier.width(8.dp))
+                LcIconButton(
+                    iconRes = R.drawable.ic_queue,
+                    contentDescription = stringResource(R.string.batch_tasks),
+                    onClick = onOpenTaskQueue,
                 )
                 Spacer(Modifier.width(8.dp))
                 LcIconButton(

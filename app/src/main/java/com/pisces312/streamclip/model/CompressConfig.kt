@@ -17,19 +17,14 @@ data class CompressConfig(
     val isHardware: Boolean = true,
     val copyMetadata: Boolean = true   // Copy all metadata from source
 ) : java.io.Serializable {
-    /**
-     * @param colorSpace color_space from probe (e.g. "bt709"), empty for SDR
-     * @param colorPrimaries color_primaries from probe (e.g. "bt709"), empty for SDR
-     * @param colorTransfer color_transfer from probe (e.g. "bt709"/"arib-std-b67"/"smpte2084"), empty for SDR
-     */
+    internal fun canRetryWithNv12(source: VideoStreamInfo?): Boolean =
+        isHardware && source?.pixelFormat in EIGHT_BIT_420_FORMATS && !isHdrTransfer(source?.colorTransfer)
+
     fun toFFmpegCommand(
         inputPath: String,
         outputPath: String,
-        sourceWidth: Int = 1920,
-        sourceHeight: Int = 1080,
-        colorSpace: String = "",
-        colorPrimaries: String = "",
-        colorTransfer: String = ""
+        source: VideoStreamInfo? = null,
+        retryWithNv12: Boolean = false
     ): String {
         val cmd = StringBuilder("-y ")
 
@@ -41,6 +36,8 @@ data class CompressConfig(
         cmd.append("-noautorotate ")
 
         cmd.append("-i \"$inputPath\" ")
+        val streamIndex = source?.streamIndex ?: -1
+        cmd.append(if (streamIndex >= 0) "-map 0:$streamIndex " else "-map 0:V:0 ")
 
         // Copy all metadata from source (global + per-stream/chapter)
         if (copyMetadata) {
@@ -51,7 +48,7 @@ data class CompressConfig(
         // FFmpeg 6.0+ (ffmpeg-kit 8.1) does not support -metadata rotate or -display_rotation for output.
         // See Mp4RotationUtils.setRotation() called after ffmpeg completes.
 
-        val isHdr = colorTransfer == "arib-std-b67" || colorTransfer == "smpte2084"
+        val isHdr = isHdrTransfer(source?.colorTransfer)
 
         // 色彩参数已按上游 v2.3.0 移除（原 -color_primaries / -color_trc / -colorspace /
         // -color_range tv）：
@@ -60,27 +57,27 @@ data class CompressConfig(
         // - color_range tv 对全范围源是空操作（实测带与不带输出逐字节相同）。
         // 容器 colr 标签由压缩完成后的 Mp4MetadataUtils.copyColorTag() 原样移植负责。
 
-        if (isHdr) {
-
-            if (isHardware) {
-                cmd.append("-profile:v main10 ")
-                cmd.append("-metadata:s:v:0 hdr10=1 ")
-            } else {
-                cmd.append("-pix_fmt yuv420p10le ")
-            }
+        if (isHdr && encoder == "hevc_mediacodec" && source?.pixelFormat == "yuv420p10le") {
+            cmd.append("-profile:v main10 ")
         }
 
         // Video encoder
         cmd.append("-c:v $encoder ")
 
-        // 硬件编码器输入像素格式。
-        //
-        // 部分机型的 MediaCodec 只接受 nv12，默认的 yuv420p 会在 configure()
-        // 阶段直接抛 CodecException（Error 0xffffffc3），ffmpeg 日志明确建议改用 nv12，
-        // 见上游 issue #6。HDR 分支不加：10bit 需要 p010 类格式，nv12 会丢位深。
-        if (isHardware && !isHdr) {
-            cmd.append("-pix_fmt nv12 ")
+        // 像素格式策略（上游 v2.4.1）：
+        // - 8-bit 4:2:0 硬编先用 yuv420p，configure 失败才重试一次 nv12（见 FFmpegService）；
+        // - 其余输入用 "+源格式" 禁止 FFmpeg 静默替换成编码器兼容格式（避免 HDR / 高位深
+        //   输入被自动降级成 8-bit）；
+        // - 探测不到像素格式时退化为 "+"，与上游保持一致。
+        val sourceFormat = source?.pixelFormat.orEmpty().takeUnless { it == "unknown" }.orEmpty()
+        val allowHardwareConversion = canRetryWithNv12(source)
+        val pixelFormat = if (allowHardwareConversion) {
+            if (retryWithNv12) "nv12" else "yuv420p"
+        } else {
+            // '+' forbids FFmpeg from silently substituting an encoder-compatible format.
+            "+$sourceFormat"
         }
+        cmd.append("-pix_fmt $pixelFormat ")
 
         // Rate control
         if (isHardware) {
@@ -99,6 +96,10 @@ data class CompressConfig(
                 filters.add("scale=trunc(iw/${scaleFactor.factor}/2)*2:trunc(ih/${scaleFactor.factor}/2)*2")
             }
         }
+        if (!allowHardwareConversion && sourceFormat.isNotEmpty()) {
+            // An explicit scale filter can still choose another format even with -pix_fmt +fmt.
+            filters.add("format=$sourceFormat")
+        }
 
         if (filters.isNotEmpty()) {
             cmd.append("-vf ${filters.joinToString(",")} ")
@@ -113,7 +114,7 @@ data class CompressConfig(
         if (audioEncoder == "none") {
             cmd.append("-an ")
         } else {
-            cmd.append("-c:a $audioEncoder ")
+            cmd.append("-map 0:a? -c:a $audioEncoder ")
             if (audioEncoder != "copy") {
                 if (audioBitrate != "copy") {
                     cmd.append("-b:a ${audioBitrate}k ")
@@ -170,6 +171,11 @@ data class CompressConfig(
 
         // 所有选项标签一律存**字符串资源 id**，由使用处 getString() 取文案，
         // 保证切换语言时下拉选项跟随翻译（历史坑：这里曾直接写死中文）。
+
+        private val EIGHT_BIT_420_FORMATS = setOf("yuv420p", "yuvj420p", "nv12", "nv21")
+
+        private fun isHdrTransfer(colorTransfer: String?): Boolean =
+            colorTransfer == "arib-std-b67" || colorTransfer == "smpte2084"
 
         // Hardware encoders
         val HW_ENCODERS = listOf(

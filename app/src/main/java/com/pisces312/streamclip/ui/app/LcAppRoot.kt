@@ -37,6 +37,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.pisces312.streamclip.MainActivity
 import com.pisces312.streamclip.model.ModuleGroups
+import com.pisces312.streamclip.ui.BatchTaskActivity
 import com.pisces312.streamclip.ui.SettingsActivity
 import com.pisces312.streamclip.ui.components.LcFfmpegLogHost
 import com.pisces312.streamclip.ui.components.LcThemeReveal
@@ -181,6 +182,9 @@ fun LcAppRoot(activity: MainActivity, ui: LcUiState) {
                     val cx = loc[0] + win.x + coords.size.width / 2f
                     val cy = loc[1] + win.y + coords.size.height / 2f
                     activity.requestThemeToggle(cx, cy)
+                },
+                onOpenTaskQueue = {
+                    context.startActivity(Intent(context, BatchTaskActivity::class.java))
                 },
                 onOpenSettings = {
                     context.startActivity(Intent(context, SettingsActivity::class.java))
