@@ -138,7 +138,7 @@ fun LcTopBar(
                 )
                 Spacer(Modifier.width(8.dp))
                 LcIconButton(
-                    iconRes = R.drawable.ic_sliders,
+                    iconRes = R.drawable.ic_tab_settings,
                     contentDescription = stringResource(R.string.title_menu),
                     onClick = onOpenSettings,
                 )
