@@ -122,7 +122,7 @@ Color(0xFF0F172A)
 | `LcGlassTabBar` | 底部液态玻璃导航 | `com.kyant.backdrop` 原版 `LiquidBottomTabs`（实时采样、折射透镜、拖动跟手、果冻拉伸、弹簧吸附）；API<31 回退静态半透明玻璃 |
 | `LcUiHost` | 全局弹层宿主 | `LcUiState`：alert / picker / singleChoice / input / result / showSheet / toast |
 | `FfmpegLogHost` | FFmpeg 实时日志弹层 | 81% 屏高、命令区 100dp、进度区、日志自动滚底、复制/取消/完成 |
-| `LcSheetFrame` | 底部弹层骨架 | 遮罩+面板弹簧、顶部 120dp 跟手下拉（向上 0.35 阻尼）、返回键、IME/导航栏避让、点面板不穿透 |
+| `LcSheetFrame` | 底部弹层骨架 | 果冻弹簧（`Sheet` 440/0.64）+ 遮罩 ease-out-cubic + 面板 0.965→1 缩放；顶部 120dp 按住拖动（展开位内 1:1、越界向上橡皮筋 12%）、展开/收起途中可按住接住、松手继承 90ms 速度、按住横条加宽变蓝反馈；返回键、IME/导航栏避让、点面板不穿透 |
 | `LcLifecycle.LcPersistOnPause` | 草稿持久化钩子 | ON_PAUSE + 离开组合时写 SessionStore |
 
 **新增控件**：
@@ -185,7 +185,8 @@ MainActivity（BaseActivity）
 
 | 名称 | 参数（stiffness / dampingRatio） | 用途 |
 |---|---|---|
-| `Snappy` | 900 / 0.82 | 弹层展开回收、分段滑块 |
+| `Snappy` | 900 / 0.82 | 分段滑块、轻量状态切换 |
+| `Sheet` | 440 / 0.64 | 底部弹层展开/回收/拖拽归位（弹性果冻，约 6.4% 过冲） |
 | `Bouncy` | 520 / 0.62 | 开关滑动、按钮回弹 |
 | `Gentle` | 300 / 0.90 | 淡入、位移微调 |
 | `Press` | 1400 / 0.70 | 按钮按压收缩 |
@@ -198,7 +199,7 @@ MainActivity（BaseActivity）
 | 按钮按压 | `lcPressScale`：按下 0.965（PRESS）→ 抬起 1.0（BOUNCY） |
 | 弹层点面板内 | 不关闭（面板 `clickable` 消费点击） |
 | 弹层点遮罩空白 | 关闭（可取消时） |
-| 弹层按住顶部 120dp 下拉 | 跟手 + 向上 0.35 阻尼 + 松手按速度/位移决定关闭或弹簧归位 |
+| 弹层按住顶部 120dp 拖动 | 展开位内 1:1 跟手；向上越界走渐近橡皮筋（上限约 12% 行程）；展开/收起途中按住可立即接住面板（保留当前位置）；松手继承最近 90ms 速度并限幅（±2800dp/s），向下甩 >560dp/s 或位移 >0.35 收起，其余用 `Sheet` 弹簧归位；按住拖动时指示条 36→46dp、变主色 `colors.blue`、scaleY 1.25 |
 | 顶部胶囊 tab | 水平拖动跟手（磁性吸附 <0.18 格）+ 松手按速度跨项 + `Tab` 弹簧归位；垂直滑动让父容器滚动 |
 | 开关 / 滑块 | 水平拖拽；垂直方向超 slop 不消费事件，让父容器滚动 |
 | 底部液态玻璃导航 | 原版 `LiquidBottomTabs`：拖动跟手、果冻拉伸、弹簧吸附、选中胶囊放大镜折射 |

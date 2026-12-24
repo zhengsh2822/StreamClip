@@ -10,8 +10,11 @@ import androidx.compose.animation.core.spring
  * stiffness / dampingRatio 物理量相同，观感一致。
  */
 object LcSpring {
-    /** 干脆利落，几乎不回弹 —— 弹层展开 / 回收（对应 SpringSpec.SNAPPY）。 */
+    /** 干脆利落，几乎不回弹 —— 分段滑块 / 轻量状态切换（对应 SpringSpec.SNAPPY）。 */
     val Snappy: SpringSpec<Float> = spring(dampingRatio = 0.82f, stiffness = 900f)
+
+    /** 底部弹层专用：弹性果冻（ζ=0.64、k=440），轻微过冲、收尾灵动。 */
+    val Sheet: SpringSpec<Float> = spring(dampingRatio = 0.64f, stiffness = 440f)
 
     /** 轻微过冲，手感"活" —— 开关滑动 / 按钮回弹（对应 SpringSpec.BOUNCY）。 */
     val Bouncy: SpringSpec<Float> = spring(dampingRatio = 0.62f, stiffness = 520f)
