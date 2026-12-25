@@ -3,6 +3,7 @@ package com.pisces312.streamclip.ui.components
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -97,8 +98,8 @@ private fun easeOutCubic(x: Float): Float {
 /**
  * 底部弹出面板骨架。
  *
- * - 青龙同款柔和弹簧入场（[LcSpring.SheetOpen]：ζ=0.78、k=230）与利落退场
- *   （[LcSpring.SheetClose]：ζ=0.73、k=290），面板从屏幕底部滑入，
+ * - Demo「优雅回弹」弹簧入场 / 退场（[LcSpring.Sheet]：ζ=0.79、k=420，阈值 0.0008），
+ *   面板从屏幕底部滑入，
  *   遮罩 ease-out-cubic 淡入；不做缩放变形，避免拖动时面板边缘露出底层内容造成重影；
  * - 顶部 120dp 热区可按住拖动：展开位以内 1:1 跟手，越界（向上）走渐近橡皮筋；
  *   展开 / 收起途中按住可立刻接住面板，松手继承最近 90ms 速度并统一由弹簧收尾；
@@ -141,8 +142,8 @@ internal fun LcSheetFrame(
     var grabActive by remember { mutableStateOf(false) }
     var dragStartP by remember { mutableFloatStateOf(0f) }
     var dragDy by remember { mutableFloatStateOf(0f) }
-    // 由拖拽松手触发的关闭动画速度（p / s），供 LaunchedEffect(open=false) 消费
-    var pendingVelocity by remember { mutableFloatStateOf(0f) }
+    // 由拖拽松手触发的关闭动画速度（p / s），供 LaunchedEffect(open=false) 消费；null 表示继承当前速度
+    var pendingVelocity by remember { mutableStateOf<Float?>(null) }
     // 行程 = 面板高度 + 底部避让，保证 p=1 时面板完全滑出屏幕
     val travelPx = if (panelHeightPx > 0f) panelHeightPx + bottomInsetPx else screenH
     val travelState = rememberUpdatedState(travelPx)
@@ -156,23 +157,16 @@ internal fun LcSheetFrame(
     }
 
     /**
-     * 拖拽松手后：先把 p 同步到松手位置再启动弹簧，避免跳变；被打断时静默结束。
-     * 速度只继承朝目标方向的小幅分量：回弹展开不带向下速度、越界后从零速柔和归位，
-     * 避免松手后先“砸一下”或过度上冲。
+     * 拖拽松手后：先把 p 同步到松手位置再启动弹簧（与 Demo startAnim 一致），
+     * 完整继承松手速度并交由同一个弹簧收尾；被打断时静默结束。
      */
     suspend fun settleFromDrag(relP: Float, target: Float, velocity: Float, hideAfter: Boolean) {
         try {
-            val directedVelocity = when {
-                target > 0.5f -> velocity.coerceIn(0f, 2f)
-                relP > 0f -> velocity.coerceIn(-0.6f, 0f)
-                else -> 0f
-            }
             frac.stop()
             frac.snapTo(relP)
             dragging = false
             dragDy = 0f
-            val spec = if (target > 0.5f) LcSpring.SheetClose else LcSpring.SheetOpen
-            frac.animateTo(target, spec, initialVelocity = directedVelocity)
+            frac.animateTo(target, LcSpring.Sheet, initialVelocity = velocity)
             if (hideAfter) currentOnHidden.value()
         } catch (_: CancellationException) {
             // 手势再次接住 / 新动画接管：保留当前进度
@@ -182,11 +176,10 @@ internal fun LcSheetFrame(
     fun animateSettle(target: Float, velocity: Float?, hideAfter: Boolean) {
         scope.launch {
             try {
-                val spec = if (target > 0.5f) LcSpring.SheetClose else LcSpring.SheetOpen
                 if (velocity != null) {
-                    frac.animateTo(target, spec, initialVelocity = velocity)
+                    frac.animateTo(target, LcSpring.Sheet, initialVelocity = velocity)
                 } else {
-                    frac.animateTo(target, spec)
+                    frac.animateTo(target, LcSpring.Sheet)
                 }
                 if (hideAfter) currentOnHidden.value()
             } catch (_: CancellationException) {
@@ -196,6 +189,7 @@ internal fun LcSheetFrame(
 
     fun requestCloseFromUi() {
         val wasOpen = currentOpen.value
+        pendingVelocity = null
         currentOnRequestClose.value()
         // 父层 open 已是 false（收起途中被接住后又回弹展开）时，本地续播收起
         if (!wasOpen) animateSettle(1f, null, hideAfter = true)
@@ -205,14 +199,19 @@ internal fun LcSheetFrame(
         if (dragging) return@LaunchedEffect
         if (open) {
             try {
-                frac.animateTo(0f, LcSpring.SheetOpen)
+                frac.animateTo(0f, LcSpring.Sheet)
             } catch (_: CancellationException) {
             }
         } else {
             val startVelocity = pendingVelocity
-            pendingVelocity = 0f
+            pendingVelocity = null
             try {
-                frac.animateTo(1f, LcSpring.SheetClose, initialVelocity = startVelocity.coerceIn(0f, 2f))
+                if (startVelocity != null) {
+                    frac.animateTo(1f, LcSpring.Sheet, initialVelocity = startVelocity)
+                } else {
+                    // 非拖拽关闭（点遮罩 / 返回键 / 按钮）：与 Demo 一致继承当前速度，避免打断时速度归零顿挫
+                    frac.animateTo(1f, LcSpring.Sheet)
+                }
                 currentOnHidden.value()
             } catch (_: CancellationException) {
             }
@@ -308,9 +307,9 @@ internal fun LcSheetFrame(
                             }
                             var totalDy = 0f
                             var lastY = down.position.y
-                            var lastT = down.uptimeMillis
+                            var lastT = SystemClock.uptimeMillis()
                             val samples = ArrayList<Pair<Float, Long>>(8)
-                            samples.add(0f to down.uptimeMillis)
+                            samples.add(0f to lastT)
 
                             fun release(atTime: Long) {
                                 if (!active) return
@@ -338,7 +337,7 @@ internal fun LcSheetFrame(
                                         frac.snapTo(relP)
                                         dragging = false
                                         dragDy = 0f
-                                        pendingVelocity = vNorm.coerceAtLeast(0f)
+                                        pendingVelocity = vNorm
                                         currentOnRequestClose.value()
                                     } else if (shouldDismiss) {
                                         settleFromDrag(relP, 1f, vNorm, hideAfter = true)
@@ -354,7 +353,7 @@ internal fun LcSheetFrame(
                                 if (change == null || !change.pressed) {
                                     if (active) {
                                         change?.consume()
-                                        release(change?.uptimeMillis ?: lastT)
+                                        release(SystemClock.uptimeMillis())
                                     } else {
                                         grabActive = false
                                     }
@@ -363,7 +362,7 @@ internal fun LcSheetFrame(
                                 val y = change.position.y
                                 val dy = y - lastY
                                 lastY = y
-                                lastT = change.uptimeMillis
+                                lastT = SystemClock.uptimeMillis()
                                 totalDy += dy
                                 if (!active) {
                                     if (abs(totalDy) <= slop) continue
