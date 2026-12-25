@@ -122,7 +122,7 @@ Color(0xFF0F172A)
 | `LcGlassTabBar` | 底部液态玻璃导航 | `com.kyant.backdrop` 原版 `LiquidBottomTabs`（实时采样、折射透镜、拖动跟手、果冻拉伸、弹簧吸附）；API<31 回退静态半透明玻璃 |
 | `LcUiHost` | 全局弹层宿主 | `LcUiState`：alert / picker / singleChoice / input / result / showSheet / toast |
 | `FfmpegLogHost` | FFmpeg 实时日志弹层 | 81% 屏高、命令区 100dp、进度区、日志自动滚底、复制/取消/完成 |
-| `LcSheetFrame` | 底部弹层骨架 | 果冻弹簧（`Sheet` 440/0.64）+ 遮罩 ease-out-cubic + 面板 0.965→1 缩放；顶部 120dp 按住拖动（展开位内 1:1、越界向上橡皮筋 12%）、展开/收起途中可按住接住、松手继承 90ms 速度、按住横条加宽变蓝反馈；返回键、IME/导航栏避让、点面板不穿透 |
+| `LcSheetFrame` | 底部弹层骨架 | 优雅回弹弹簧（`Sheet` 400/0.80）+ 遮罩 ease-out-cubic（面板不做缩放，避免拖动重影）；顶部 120dp 按住拖动（展开位内 1:1、越界向上橡皮筋 12%）、展开/收起途中可按住接住、松手继承 90ms 速度、按住横条加宽变蓝反馈；返回键、IME/导航栏避让、点面板不穿透 |
 | `LcLifecycle.LcPersistOnPause` | 草稿持久化钩子 | ON_PAUSE + 离开组合时写 SessionStore |
 
 **新增控件**：
@@ -186,7 +186,7 @@ MainActivity（BaseActivity）
 | 名称 | 参数（stiffness / dampingRatio） | 用途 |
 |---|---|---|
 | `Snappy` | 900 / 0.82 | 分段滑块、轻量状态切换 |
-| `Sheet` | 440 / 0.64 | 底部弹层展开/回收/拖拽归位（弹性果冻，约 6.4% 过冲） |
+| `Sheet` | 400 / 0.80 | 底部弹层展开/回收/拖拽归位（优雅回弹，约 1.5% 过冲） |
 | `Bouncy` | 520 / 0.62 | 开关滑动、按钮回弹 |
 | `Gentle` | 300 / 0.90 | 淡入、位移微调 |
 | `Press` | 1400 / 0.70 | 按钮按压收缩 |

@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -98,10 +97,10 @@ private fun easeOutCubic(x: Float): Float {
 /**
  * 底部弹出面板骨架。
  *
- * - 果冻弹簧入场 / 退场（[LcSpring.Sheet]：ζ=0.64、k=440），面板从屏幕底部滑入，
- *   遮罩 ease-out-cubic 淡入，面板带 0.965→1 的轻微缩放（底部为原点）；
+ * - 优雅回弹弹簧入场 / 退场（[LcSpring.Sheet]：ζ=0.80、k=400），面板从屏幕底部滑入，
+ *   遮罩 ease-out-cubic 淡入；不做缩放变形，避免拖动时面板边缘露出底层内容造成重影；
  * - 顶部 120dp 热区可按住拖动：展开位以内 1:1 跟手，越界（向上）走渐近橡皮筋；
- *   展开 / 收起途中按住可立刻接住面板，松手继承最近 90ms 速度并统一由果冻弹簧收尾；
+ *   展开 / 收起途中按住可立刻接住面板，松手继承最近 90ms 速度并统一由弹簧收尾；
  * - 按住拖动时顶部横条加宽变主色作反馈；返回键、点遮罩空白同样触发关闭；
  * - 面板点击自身消费（点面板内空白不会穿透到遮罩关闭）；
  * - 底部避让 = max(系统栏, IME)，默认 40dp 兜底；
@@ -253,13 +252,7 @@ internal fun LcSheetFrame(
                     .padding(start = 14.dp, end = 14.dp)
                     .padding(bottom = bottomInsetDp)
                     .graphicsLayer {
-                        val p = effectiveP()
-                        val pc = p.coerceIn(0f, 1f)
-                        val s = 1f - 0.035f * pc
-                        translationY = p * travelState.value
-                        scaleX = s
-                        scaleY = s
-                        transformOrigin = TransformOrigin(0.5f, 1f)
+                        translationY = effectiveP() * travelState.value
                     }
                     .heightIn(max = maxPanelHeight)
                     .shadow(
