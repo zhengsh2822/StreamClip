@@ -97,7 +97,7 @@ private fun easeOutCubic(x: Float): Float {
 /**
  * 底部弹出面板骨架。
  *
- * - 优雅回弹弹簧入场 / 退场（[LcSpring.Sheet]：ζ=0.80、k=400），面板从屏幕底部滑入，
+ * - 优雅柔和回弹弹簧入场 / 退场（[LcSpring.Sheet]：ζ=0.86、k=280），面板从屏幕底部滑入，
  *   遮罩 ease-out-cubic 淡入；不做缩放变形，避免拖动时面板边缘露出底层内容造成重影；
  * - 顶部 120dp 热区可按住拖动：展开位以内 1:1 跟手，越界（向上）走渐近橡皮筋；
  *   展开 / 收起途中按住可立刻接住面板，松手继承最近 90ms 速度并统一由弹簧收尾；
@@ -154,14 +154,23 @@ internal fun LcSheetFrame(
         return if (dragging) mappedSheetP(dragStartP, dragDy, travel) else frac.value
     }
 
-    /** 拖拽松手后：先把 p 同步到松手位置再启动弹簧，避免跳变；被打断时静默结束。 */
+    /**
+     * 拖拽松手后：先把 p 同步到松手位置再启动弹簧，避免跳变；被打断时静默结束。
+     * 速度只继承朝目标方向的分量：回弹展开时不带向下速度、收起时不带向上速度，
+     * 越界上拉松手后不再继续上冲，避免先反向“砸一下”再回弹。
+     */
     suspend fun settleFromDrag(relP: Float, target: Float, velocity: Float, hideAfter: Boolean) {
         try {
+            val directedVelocity = when {
+                target > 0.5f -> velocity.coerceAtLeast(0f)
+                relP > 0f -> velocity.coerceAtMost(0f)
+                else -> velocity.coerceAtLeast(0f)
+            }
             frac.stop()
             frac.snapTo(relP)
             dragging = false
             dragDy = 0f
-            frac.animateTo(target, LcSpring.Sheet, initialVelocity = velocity)
+            frac.animateTo(target, LcSpring.Sheet, initialVelocity = directedVelocity)
             if (hideAfter) currentOnHidden.value()
         } catch (_: CancellationException) {
             // 手势再次接住 / 新动画接管：保留当前进度
@@ -200,7 +209,7 @@ internal fun LcSheetFrame(
             val startVelocity = pendingVelocity
             pendingVelocity = 0f
             try {
-                frac.animateTo(1f, LcSpring.Sheet, initialVelocity = startVelocity)
+                frac.animateTo(1f, LcSpring.Sheet, initialVelocity = startVelocity.coerceAtLeast(0f))
                 currentOnHidden.value()
             } catch (_: CancellationException) {
             }
@@ -326,7 +335,7 @@ internal fun LcSheetFrame(
                                         frac.snapTo(relP)
                                         dragging = false
                                         dragDy = 0f
-                                        pendingVelocity = vNorm
+                                        pendingVelocity = vNorm.coerceAtLeast(0f)
                                         currentOnRequestClose.value()
                                     } else if (shouldDismiss) {
                                         settleFromDrag(relP, 1f, vNorm, hideAfter = true)

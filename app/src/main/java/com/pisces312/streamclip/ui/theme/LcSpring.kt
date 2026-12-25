@@ -13,8 +13,8 @@ object LcSpring {
     /** 干脆利落，几乎不回弹 —— 分段滑块 / 轻量状态切换（对应 SpringSpec.SNAPPY）。 */
     val Snappy: SpringSpec<Float> = spring(dampingRatio = 0.82f, stiffness = 900f)
 
-    /** 底部弹层专用：优雅回弹（ζ=0.80、k=400），收尾轻微回弹不拖沓。 */
-    val Sheet: SpringSpec<Float> = spring(dampingRatio = 0.80f, stiffness = 400f)
+    /** 底部弹层专用：优雅柔和回弹（ζ=0.86、k=280），舒缓收尾、不砸落。 */
+    val Sheet: SpringSpec<Float> = spring(dampingRatio = 0.86f, stiffness = 280f)
 
     /** 轻微过冲，手感"活" —— 开关滑动 / 按钮回弹（对应 SpringSpec.BOUNCY）。 */
     val Bouncy: SpringSpec<Float> = spring(dampingRatio = 0.62f, stiffness = 520f)
